@@ -78,7 +78,7 @@ Each release lists the APK's SHA-256 checksum. Every release is signed with the 
 SHA-256: 3B:E8:96:89:38:3D:E6:65:70:E8:77:4C:06:87:B1:45:73:0B:54:28:F4:C2:38:F4:A8:6E:7E:C0:86:DB:E8:2A
 ```
 
-Check it yourself with `apksigner verify --print-certs Matazonic.apk` (Android SDK) or `keytool -printcert -jarfile Matazonic.apk` (Java). You can also build the APK from this source (below).
+Check it yourself with `apksigner verify --print-certs Matazonic.apk` (in the Android SDK's build-tools) and compare the "certificate SHA-256 digest" line. You can also build the APK from this source (below).
 
 ## Privacy and permissions
 
