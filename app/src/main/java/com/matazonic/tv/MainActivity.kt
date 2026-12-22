@@ -34,7 +34,21 @@ class MainActivity : ComponentActivity() {
         ThemeState.current = Themes.byName(Prefs(this).theme)
         PlayerConn.connect(applicationContext)
         handleWake(intent)
+        // Button presses from Matazonic Remote on a phone.
+        RemoteApi.keySink = { code ->
+            if (code == -1) startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            else {
+                val now = android.os.SystemClock.uptimeMillis()
+                dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0))
+                dispatchKeyEvent(android.view.KeyEvent(now, now + 40, android.view.KeyEvent.ACTION_UP, code, 0))
+            }
+        }
         setContent { MatazonicTheme { App() } }
+    }
+
+    override fun onDestroy() {
+        RemoteApi.keySink = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -69,6 +83,15 @@ fun App() {
     LaunchedEffect(api) { PlayerConn.attach(api, prefs) }
     // Look for a new version once each time the app opens.
     LaunchedEffect(Unit) { Updater.check(quiet = true) }
+    // Text typed on a phone remote: open Search with it.
+    LaunchedEffect(RemoteApi.pendingSearch) {
+        val q = RemoteApi.pendingSearch ?: return@LaunchedEffect
+        RemoteApi.pendingSearch = null
+        if (!prefs.isLoggedIn) return@LaunchedEffect
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        home.tab = Tab.Search
+        home.search.query = q
+    }
     LaunchedEffect(Unit) { WakeAlarm.schedule(ctx) }
     LaunchedEffect(WakeAlarm.ringing, api) {
         val a = api ?: return@LaunchedEffect
@@ -143,6 +166,7 @@ fun App() {
         pinFor?.let { (pin, ok) ->
             PinDialog("Enter PIN", "This profile is locked", { pinFor = null }) { if (it == pin) { ok(); null } else "Wrong PIN" }
         }
+        PairCodeOverlay()
         ToastHost()
     }
 }

@@ -1,0 +1,89 @@
+# When a version tag (e.g. v0.11.0) is pushed, GitHub builds both apps from this exact commit,
+# signs them, records build provenance (so anyone can verify where an APK came from), and
+# creates a DRAFT release with the APKs and their SHA-256 checksums for the maintainer to publish.
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   KEYSTORE_BASE64    the release keystore (.jks), base64-encoded
+#   KEYSTORE_PASSWORD  its store password
+#   KEY_ALIAS          the key alias
+#   KEY_PASSWORD       the key password
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::Signing secrets are missing"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Build signed release APKs
+        run: ./gradlew --no-daemon :app:assembleRelease :remote:assembleRelease
+
+      - name: Name files and checksum them
+        run: |
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Matazonic.apk
+          cp remote/build/outputs/apk/release/remote-release.apk dist/MatazonicRemote.apk
+          cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Record build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.apk
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/Matazonic.apk
+            dist/MatazonicRemote.apk
+            dist/SHA256SUMS.txt
+          body: |
+            Built and signed by GitHub Actions from commit ${{ github.sha }}.
+
+            **Verify a download:** `gh attestation verify Matazonic.apk --repo ${{ github.repository }}`
+            SHA-256 checksums are in `SHA256SUMS.txt`.

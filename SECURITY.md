@@ -16,7 +16,7 @@ These listen on or search your local network. None of them are reachable from th
 
 | Feature | What it does | Who can use it |
 |---|---|---|
-| **Phone remote** (Settings → Phone remote, on by default; port 8484) | A web page to control playback: play, pause, skip, volume, shuffle, favourite | Anyone on the same Wi-Fi. Turn it off in Settings if you share your network. |
+| **Phone remote** (Settings → Phone remote, on by default; port 8484) | The web remote and the Matazonic Remote app | Anyone on the Wi-Fi can see what's playing. Control (D-pad, volume, library, play) needs a phone paired with a 4-digit code shown on the TV; 5 wrong codes cancel pairing. Settings → Phone remote → Forget paired phones removes them all. |
 | **Party mode** (off by default) | Lets the phone remote page search your library and add songs to the queue | Anyone on the same Wi-Fi, while it's on |
 | **Copy to another TV** (off until you press Share) | Sends your profiles, including logins, to another Matazonic TV | Only someone who types the 6-digit code shown on your TV. Sharing stops after one copy, 10 minutes, or 5 wrong codes. |
 | **DLNA casting** | Searches for speakers (SSDP) and sends the chosen speaker a stream link | Your chosen speaker. The link includes a Navidrome login token, as every Subsonic stream link does, so only cast to devices you trust. |

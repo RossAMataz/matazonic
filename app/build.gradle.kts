@@ -6,6 +6,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing key: kept out of git. On a PC it's keystore.properties; on GitHub Actions the
+// release workflow writes that file from encrypted repository secrets. Without it, release builds are unsigned.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.matazonic.tv"
     compileSdk = 35
@@ -14,16 +21,17 @@ android {
         applicationId = "com.matazonic.tv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.10.5"
+        versionCode = 20
+        versionName = "0.11.0"
     }
     signingConfigs {
         create("release") {
-            val props = Properties().apply { load(rootProject.file("keystore.properties").inputStream()) }
-            storeFile = file(props.getProperty("storeFile"))
-            storePassword = props.getProperty("storePassword")
-            keyAlias = props.getProperty("keyAlias")
-            keyPassword = props.getProperty("keyPassword")
+            if (keystoreProps.isNotEmpty()) {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
         }
     }
     buildTypes {
@@ -32,7 +40,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -40,6 +48,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.isReturnDefaultValues = true }
     buildFeatures { compose = true; buildConfig = true }
 }
 
@@ -62,4 +71,5 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     // Installs the pre-compiled startup profiles that Compose ships, even when sideloaded.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    testImplementation("junit:junit:4.13.2")
 }

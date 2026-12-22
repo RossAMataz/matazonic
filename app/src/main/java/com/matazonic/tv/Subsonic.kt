@@ -199,9 +199,13 @@ class Prefs(context: Context, val profileId: String = Profiles.active(context)) 
 fun normalizeServer(s: String): String = s.trim().trimEnd('/').let {
     val withScheme = if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it"
     // Tailscale addresses (Funnel / Serve) only answer over https.
-    val host = Uri.parse(withScheme).host ?: ""
+    val host = runCatching { java.net.URI(withScheme).host }.getOrNull() ?: ""
     if (withScheme.startsWith("http://") && host.endsWith(".ts.net")) "https://" + withScheme.removePrefix("http://") else withScheme
 }
+
+/** Subsonic token authentication: md5(password + salt), so the password itself is never sent. */
+fun subsonicToken(password: String, salt: String): String =
+    MessageDigest.getInstance("MD5").digest((password + salt).toByteArray()).joinToString("") { "%02x".format(it) }
 
 /** Minimal Subsonic / OpenSubsonic client for Navidrome, with a home and an away address. */
 class Subsonic(
@@ -218,9 +222,7 @@ class Subsonic(
 
     // A salt saved with the profile keeps cover-art links identical between launches, so the artwork cache works.
     private val salt = fixedSalt.ifBlank { UUID.randomUUID().toString().replace("-", "").take(12) }
-    private val token = MessageDigest.getInstance("MD5")
-        .digest((pass + salt).toByteArray())
-        .joinToString("") { "%02x".format(it) }
+    private val token = subsonicToken(pass, salt)
 
     companion object {
         val http: OkHttpClient = OkHttpClient.Builder()

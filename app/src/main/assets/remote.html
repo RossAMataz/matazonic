@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Matazonic">
+<meta name="theme-color" content="#0B0420">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<title>Matazonic Remote</title>
+<style>
+:root{--bg:#0B0420;--panel:#1A0B3A;--hi:#2A1556;--acc:#FF3EA5;--on:#1A0420;--acc2:#3DE7FF;--ink:#F4EEFF;--mut:#B7A8D9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,system-ui,Inter,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer}
+.top{display:flex;justify-content:space-between;align-items:center;padding:calc(14px + env(safe-area-inset-top)) 18px 6px}
+.logo{font-weight:900;letter-spacing:3px;font-size:18px;background:linear-gradient(#fff,var(--acc2) 46%,var(--acc) 54%,#b94cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:17px;background:var(--panel);font-size:13px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:4px;background:#39F2A0}
+.banner{margin:8px 16px 0;padding:10px 12px;border-radius:14px;background:var(--hi);display:none;align-items:center;gap:10px;font-size:13px}
+.banner a{margin-left:auto;background:var(--acc);color:var(--on);text-decoration:none;font-weight:800;padding:8px 12px;border-radius:12px;white-space:nowrap}
+.card{margin:10px 16px 0;padding:12px;border-radius:18px;background:var(--panel);display:flex;gap:12px;align-items:center}
+.card img{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--hi);flex:none}
+.grow{flex:1;min-width:0}.t{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s{font-size:13px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:4px;border-radius:2px;background:var(--hi);margin-top:9px}.bar div{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0}
+.tm{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:4px}
+.ic{width:44px;height:44px;border-radius:22px;background:transparent;display:flex;align-items:center;justify-content:center;font-size:20px}
+.row{display:flex;justify-content:center;align-items:center;gap:20px;margin-top:16px}
+.rb{width:52px;height:52px;border-radius:26px;background:var(--panel);font-size:20px}
+.play{width:70px;height:70px;border-radius:35px;background:var(--acc);color:var(--on);font-size:28px;box-shadow:0 0 26px color-mix(in srgb,var(--acc) 55%,transparent)}
+.pad{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:20px}
+.dpad{width:min(62vw,236px);aspect-ratio:1;border-radius:50%;background:var(--panel);position:relative;box-shadow:0 0 36px color-mix(in srgb,var(--acc2) 18%,transparent)}
+.dpad button{position:absolute;width:30%;height:30%;background:transparent;color:var(--acc2);font-size:24px}
+.dpad .u{left:35%;top:2%}.dpad .d{left:35%;bottom:2%}.dpad .l{top:35%;left:2%}.dpad .r{top:35%;right:2%}
+.dpad .ok{left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:var(--hi);color:var(--ink);font-weight:800;font-size:16px;border:1px solid var(--acc)}
+.vol{width:58px;height:min(62vw,236px);border-radius:29px;background:var(--panel);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:8px 0}
+.vol button{width:48px;height:60px;background:transparent;font-size:28px}.vol span{font-size:11px;color:var(--mut);font-weight:700}
+.keys{display:flex;justify-content:center;gap:12px;margin-top:18px}.keys button{width:62px;height:46px;border-radius:23px;background:var(--panel);font-size:18px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 16px 0}.chips button{height:62px;border-radius:16px;background:var(--panel);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.chips .on{outline:2px solid var(--acc)}
+h1{font-size:26px;margin:18px 18px 4px}h2{font-size:18px;margin:16px 18px 6px}
+.search{margin:10px 16px 0;display:flex;align-items:center;gap:8px;height:46px;padding:0 14px;border-radius:23px;background:var(--panel)}
+.search input{flex:1;border:0;background:transparent;color:var(--ink);font-size:16px;outline:none}
+.tabs{display:flex;gap:8px;margin:12px 16px 0;overflow-x:auto}.tabs button{height:36px;padding:0 14px;border-radius:18px;background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}.tabs .on{background:var(--acc);color:var(--on)}
+ul{list-style:none;margin:6px 0 0;padding:0 8px}li{display:flex;align-items:center;gap:12px;padding:8px;border-radius:14px}
+li img{width:48px;height:48px;border-radius:10px;object-fit:cover;background:var(--hi);flex:none}li.round img{border-radius:24px}
+li .act{width:40px;height:40px;border-radius:20px;background:var(--panel);font-size:16px;flex:none}
+.big{display:block;width:calc(100% - 32px);margin:12px 16px 0;height:50px;border-radius:25px;background:var(--acc);color:var(--on);font-size:16px;font-weight:800}
+.ghost{background:var(--panel);color:var(--ink)}
+.codebox{display:flex;gap:10px;justify-content:center;margin:14px 0}.codebox input{width:60px;height:66px;border-radius:14px;border:1px solid var(--acc2);background:var(--hi);color:var(--acc2);font-size:30px;text-align:center;font-weight:800}
+.note{font-size:13px;color:var(--mut);margin:6px 18px;line-height:1.45}
+.guests{display:flex;gap:10px;margin:8px 16px;flex-wrap:wrap}.g{display:flex;flex-direction:column;align-items:center;gap:4px;width:58px;font-size:12px}.g b{width:46px;height:46px;border-radius:23px;background:var(--acc2);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:18px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:8px 6px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);border-top:1px solid var(--hi);backdrop-filter:blur(10px)}
+nav button{background:transparent;color:var(--mut);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:64px}nav button span{font-size:22px}nav .on{color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--hi);padding:10px 16px;border-radius:14px;font-size:14px;display:none}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="top"><div class="logo">MATAZONIC</div><div class="pill"><span class="dot"></span><span id="tv">TV</span></div></div>
+<div class="banner" id="get"><span>📱 There's an Android app for this remote</span><a id="getlink" href="#">Get the app</a></div>
+
+<section id="v-remote">
+  <div class="card"><img id="art" alt=""><div class="grow"><div class="t" id="t">Nothing playing</div><div class="s" id="a"></div>
+    <div class="bar"><div id="p"></div></div><div class="tm"><span id="pos">0:00</span><span id="dur">0:00</span></div></div>
+    <button class="ic" id="love" aria-label="Love" onclick="cmd('love')">♡</button></div>
+  <div class="row"><button class="rb" aria-label="Previous" onclick="cmd('prev')">⏮</button><button class="play" id="pp" aria-label="Play or pause" onclick="cmd('toggle')">▶</button><button class="rb" aria-label="Next" onclick="cmd('next')">⏭</button></div>
+  <div class="pad needpair">
+    <div class="dpad"><button class="u" aria-label="Up" onclick="key('up')">▲</button><button class="d" aria-label="Down" onclick="key('down')">▼</button><button class="l" aria-label="Left" onclick="key('left')">◀</button><button class="r" aria-label="Right" onclick="key('right')">▶</button><button class="ok" onclick="key('ok')">OK</button></div>
+    <div class="vol"><button aria-label="Volume up" onclick="cmd('volup')">+</button><span id="vl">VOL</span><button aria-label="Volume down" onclick="cmd('voldown')">−</button></div>
+  </div>
+  <div class="keys needpair"><button aria-label="Back" onclick="key('back')">↩</button><button aria-label="Menu" onclick="key('menu')">☰</button><button aria-label="Mute" onclick="cmd('mute')">🔇</button></div>
+  <div class="chips needpair"><button id="sh" onclick="cmd('shuffle')"><span>🔀</span>Shuffle</button><button id="rp" onclick="cmd('repeat')"><span>🔁</span>Repeat</button><button onclick="show('queue')"><span>📜</span>Queue</button><button onclick="typeText()"><span>⌨️</span>Keyboard</button></div>
+  <div class="needunpair"><p class="note">Pair this phone to use the D-pad, volume and your library.</p><button class="big" onclick="show('tvs')">Pair this phone</button></div>
+</section>
+
+<section id="v-library" class="hide">
+  <h1>Library</h1>
+  <div class="search"><span>🔍</span><input id="q" placeholder="Search songs, artists, playlists" enterkeyhint="search"></div>
+  <div class="tabs" id="libtabs"><button data-t="favourites" class="on">Favourites</button><button data-t="artists">Artists</button><button data-t="playlists">Playlists</button><button data-t="albums">Albums</button></div>
+  <div id="libhead"></div>
+  <ul id="lib"></ul>
+</section>
+
+<section id="v-party" class="hide">
+  <h1>Party mode</h1>
+  <div id="partyoff"><p class="note">Turn party mode on and anyone on your Wi-Fi who opens this page can search and add songs.</p><button class="big needpair" onclick="api('party',{on:1})">Start the party</button></div>
+  <div id="partyon" class="hide">
+    <p class="note">Friends: open this page on the same Wi-Fi (or scan the QR on the TV), then add songs.</p>
+    <div class="search"><span>👤</span><input id="me" placeholder="Your name" maxlength="24"></div>
+    <div class="guests" id="guests"></div>
+    <div class="search"><span>🔍</span><input id="pq" placeholder="Search for a song to add" enterkeyhint="search"></div>
+    <ul id="pres"></ul>
+    <button class="big ghost needpair" onclick="api('party',{on:0})">End the party</button>
+  </div>
+  <h2>Up next</h2><ul id="up"></ul>
+</section>
+
+<section id="v-queue" class="hide"><h1>Queue</h1><ul id="up2"></ul></section>
+
+<section id="v-tvs" class="hide">
+  <h1>This TV</h1>
+  <div class="card"><div class="grow"><div class="t" id="tv2">TV</div><div class="s" id="pairstate">Not paired</div></div></div>
+  <div id="pairbox">
+    <button class="big" id="pairbtn" onclick="startPair()">Pair this phone</button>
+    <div id="codestep" class="hide"><p class="note">Type the code showing on the TV.</p>
+      <div class="codebox"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
+      <p class="note" id="pairerr"></p></div>
+  </div>
+  <button class="big ghost hide" id="unpair" onclick="localStorage.removeItem('mzt');token='';refresh()">Forget this phone</button>
+  <p class="note">Other TVs: open their remote page from the QR code on each TV.</p>
+</section>
+
+<nav><button data-v="remote" class="on"><span>🎛️</span>Remote</button><button data-v="library"><span>🎵</span>Library</button><button data-v="party"><span>🎉</span>Party</button><button data-v="tvs"><span>📺</span>TV</button></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+var token=localStorage.getItem('mzt')||'',S={},pairId='',libType='favourites',stack=[];
+var $=function(i){return document.getElementById(i)};
+function f(ms){ms=Math.max(0,ms|0);var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},2200)}
+function api(path,params){params=params||{};var q=Object.keys(params).map(function(k){return k+'='+encodeURIComponent(params[k])}).join('&');
+  return fetch('/api/v1/'+path+(q?'?'+q:''),{headers:{'X-Matazonic-Token':token}}).then(function(r){return r.json()}).then(function(j){if(j&&j.error==='not_paired'){toast('Pair this phone first');show('tvs')}return j})}
+function cmd(c,i){api('cmd',i==null?{c:c}:{c:c,i:i}).then(refresh)}
+function key(k){if(navigator.vibrate)navigator.vibrate(10);api('key',{k:k})}
+function typeText(){var t=prompt('Search on the TV for…');if(t)api('text',{q:t}).then(function(){toast('Searching on the TV')})}
+function show(v){['remote','library','party','queue','tvs'].forEach(function(x){$('v-'+x).classList.toggle('hide',x!==v)});
+  document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===v||(v==='queue'&&b.dataset.v==='remote'))});
+  if(v==='library'&&!$('lib').children.length)loadLib();window.scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){show(b.dataset.v)}});
+function theme(t){if(!t)return;var r=document.documentElement.style;
+  r.setProperty('--bg',t.bg);r.setProperty('--panel',t.panel);r.setProperty('--hi',t.panelHi);r.setProperty('--acc',t.accent);
+  r.setProperty('--on',t.onAccent);r.setProperty('--acc2',t.accent2);r.setProperty('--ink',t.ink);r.setProperty('--mut',t.muted);
+  document.querySelector('meta[name=theme-color]').content=t.bg}
+function row(s,acts){return '<li><img loading="lazy" src="'+esc(s.art)+'" alt=""><div class="grow"><div class="t">'+esc(s.title||s.name)+'</div><div class="s">'+esc(s.artist||s.sub||'')+'</div></div>'+(acts||'')+'</li>'}
+function refresh(){api('state',{name:localStorage.getItem('mzname')||''}).then(function(s){S=s;theme(s.theme);
+  $('tv').textContent=$('tv2').textContent=s.tv||'TV';$('t').textContent=s.title||'Nothing playing';$('a').textContent=s.artist||'';
+  if(s.art&&$('art').getAttribute('src')!==s.art)$('art').src=s.art;$('pp').textContent=s.playing?'⏸':'▶';$('love').textContent=s.loved?'♥':'♡';
+  $('p').style.width=(s.dur?Math.min(100,100*s.pos/s.dur):0)+'%';$('pos').textContent=f(s.pos);$('dur').textContent=f(s.dur);
+  $('vl').textContent=s.muted?'MUTED':Math.round(100*s.volume/(s.volumeMax||1))+'%';
+  $('sh').classList.toggle('on',!!s.shuffle);$('rp').classList.toggle('on',s.repeat>0);
+  document.querySelectorAll('.needpair').forEach(function(e){e.classList.toggle('hide',!s.paired)});
+  document.querySelectorAll('.needunpair').forEach(function(e){e.classList.toggle('hide',!!s.paired)});
+  $('pairstate').textContent=s.paired?'Paired: full control':'Not paired: you can see what\'s playing'+(s.party?' and add songs to the party':'');
+  $('pairbox').classList.toggle('hide',!!s.paired);$('unpair').classList.toggle('hide',!s.paired);
+  $('partyon').classList.toggle('hide',!s.party);$('partyoff').classList.toggle('hide',!!s.party);
+  $('guests').innerHTML=(s.guests||[]).map(function(g){return '<div class="g"><b>'+esc(g[0].toUpperCase())+'</b>'+esc(g)+'</div>'}).join('');
+  var up=(s.upNext||[]).map(function(q){return '<li onclick="cmd(\'jump\','+q.i+')"><img loading="lazy" src="'+esc(q.art)+'" alt=""><div class="grow"><div class="t">'+esc(q.title)+'</div><div class="s">'+esc(q.artist)+(q.by?' · added by <b style="color:var(--acc2)">'+esc(q.by)+'</b>':'')+'</div></div>'+
+    (s.paired?'<button class="act" aria-label="Remove" onclick="event.stopPropagation();api(\'queue/remove\',{i:'+q.i+'}).then(refresh)">✕</button>':'')+'</li>'}).join('')||'<p class="note">Nothing queued.</p>';
+  $('up').innerHTML=up;$('up2').innerHTML=up}).catch(function(){$('tv').textContent='Not connected'})}
+
+// Library
+function libActs(id){return '<button class="act" aria-label="Play next" onclick="event.stopPropagation();addNext(\''+id+'\')">⤵</button>'}
+function addNext(id){api('queue/add',{ids:id,next:1,name:localStorage.getItem('mzname')||''}).then(function(j){toast(j.ok?'Playing next':'Couldn\'t add')})}
+function songsList(list,ctx){window._songs=list;window._ctx=ctx;
+  $('lib').innerHTML=list.map(function(s,i){return row(s,libActs(s.id)).replace('<li>','<li onclick="playAt('+i+')">')}).join('')||'<p class="note">Nothing here.</p>'}
+function playAt(i){var c=window._ctx;var p=c.type==='songs'?{type:'songs',ids:window._songs.map(function(s){return s.id}).join(','),start:i}:{type:c.type,id:c.id||'',start:i};
+  api('play',p).then(function(j){toast(j.ok?'Playing on the TV':(j.error||'Couldn\'t play'))})}
+function head(title,ctx){$('libhead').innerHTML='<h2>'+esc(title)+'</h2><div class="row" style="justify-content:flex-start;margin:4px 16px 0;gap:10px"><button class="big" style="margin:0;width:auto;padding:0 20px" onclick="playAll(0)">▶ Play</button><button class="big ghost" style="margin:0;width:auto;padding:0 20px" onclick="playAll(1)">🔀 Shuffle</button>'+(stack.length?'<button class="big ghost" style="margin:0;width:auto;padding:0 16px" onclick="back()">Back</button>':'')+'</div>'}
+function playAll(sh){var c=window._ctx;var p=c.type==='songs'?{type:'songs',ids:window._songs.map(function(s){return s.id}).join(',')}:{type:c.type,id:c.id||''};p.shuffle=sh;api('play',p).then(function(j){toast(j.ok?'Playing on the TV':'Couldn\'t play')})}
+function back(){stack.pop();loadLib()}
+function loadLib(){var t=libType;$('lib').innerHTML='<p class="note">Loading…</p>';$('libhead').innerHTML='';
+  var top=stack[stack.length-1];
+  if(top){if(top.k==='album'||top.k==='playlist'){api('lib/'+top.k,{id:top.id}).then(function(j){head(top.name);songsList(j.songs||[],{type:top.k,id:top.id})})}
+    else if(top.k==='artist'){api('lib/artist',{id:top.id}).then(function(j){$('libhead').innerHTML='<h2>'+esc(top.name)+'</h2><button class="big ghost" style="width:auto;padding:0 16px" onclick="back()">Back</button>';albums(j.albums||[])})}return}
+  if(t==='favourites')api('lib/favourites').then(function(j){head('Favourite songs');songsList(j.songs||[],{type:'favourites'})});
+  if(t==='artists')api('lib/artists').then(function(j){$('lib').innerHTML=(j.artists||[]).map(function(a){return row({name:a.name,sub:a.albums+' albums',art:a.art}).replace('<li>','<li class="round" onclick="open_(\'artist\',\''+a.id+'\',\''+esc(a.name).replace(/'/g,'')+'\')">')}).join('')});
+  if(t==='playlists')api('lib/playlists').then(function(j){$('lib').innerHTML=(j.playlists||[]).map(function(p){return row({name:p.name,sub:p.count+' songs',art:p.art}).replace('<li>','<li onclick="open_(\'playlist\',\''+p.id+'\',\''+esc(p.name).replace(/'/g,'')+'\')">')}).join('')});
+  if(t==='albums')api('lib/albums',{type:'newest'}).then(function(j){albums(j.albums||[])})}
+function albums(l){$('lib').innerHTML=l.map(function(a){return row({name:a.name,sub:a.artist+(a.year?' · '+a.year:''),art:a.art}).replace('<li>','<li onclick="open_(\'album\',\''+a.id+'\',\''+esc(a.name).replace(/'/g,'')+'\')">')}).join('')}
+function open_(k,id,name){stack.push({k:k,id:id,name:name});loadLib()}
+document.querySelectorAll('#libtabs button').forEach(function(b){b.onclick=function(){libType=b.dataset.t;stack=[];document.querySelectorAll('#libtabs button').forEach(function(x){x.classList.toggle('on',x===b)});loadLib()}});
+var st;$('q').oninput=function(e){clearTimeout(st);var v=e.target.value;st=setTimeout(function(){if(!v){loadLib();return}
+  api('search',{q:v}).then(function(j){$('libhead').innerHTML='<h2>Songs</h2>';songsList(j.songs||[],{type:'songs'})})},400)};
+
+// Party search (guests and host)
+var pt;$('pq').oninput=function(e){clearTimeout(pt);var v=e.target.value;pt=setTimeout(function(){if(!v){$('pres').innerHTML='';return}
+  api('search',{q:v}).then(function(j){$('pres').innerHTML=(j.songs||[]).map(function(s){return row(s,'<button class="act" aria-label="Add" onclick="padd(\''+s.id+'\',this)">＋</button>')}).join('')})},400)};
+function padd(id,b){api('queue/add',{ids:id,name:localStorage.getItem('mzname')||'Guest'}).then(function(j){if(j.ok){b.textContent='✓';refresh()}else toast(j.error||'Couldn\'t add')})}
+$('me').value=localStorage.getItem('mzname')||'';$('me').onchange=function(){localStorage.setItem('mzname',$('me').value.trim())};
+
+// Pairing
+var codes=document.querySelectorAll('.codebox input');
+function startPair(){api('pair/start',{device:(navigator.userAgent.match(/iPhone|iPad|Android/)||['Phone'])[0]+' (web)'}).then(function(j){pairId=j.id;$('codestep').classList.remove('hide');$('pairbtn').classList.add('hide');codes[0].focus()})}
+codes.forEach(function(inp,i){inp.oninput=function(){if(inp.value&&i<3)codes[i+1].focus();var c=Array.prototype.map.call(codes,function(x){return x.value}).join('');
+  if(c.length===4)api('pair/finish',{id:pairId,code:c}).then(function(j){if(j.ok){token=j.token;localStorage.setItem('mzt',token);toast('Paired!');$('codestep').classList.add('hide');$('pairbtn').classList.remove('hide');show('remote');refresh()}
+    else{$('pairerr').textContent=j.error||'Try again';codes.forEach(function(x){x.value=''});codes[0].focus()}})}});
+
+// Android: offer the app (opens it if installed, else downloads it). iPhone keeps this page.
+if(/Android/i.test(navigator.userAgent)){var u='intent://connect?host='+location.hostname+'&port='+(location.port||80)+'#Intent;scheme=matazonic;package=com.matazonic.remote;S.browser_fallback_url='+encodeURIComponent('https://github.com/RossAMataz/matazonic/releases/latest/download/MatazonicRemote.apk')+';end';
+  $('getlink').href=u;$('get').style.display='flex'}
+refresh();setInterval(refresh,1500);
+</script>
+</body>
+</html>
