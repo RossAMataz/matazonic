@@ -20,7 +20,23 @@ permissions:
   attestations: write
 
 jobs:
+  # Skips the release job (instead of failing) until the signing secrets have been added,
+  # so publishing a release by hand doesn't send a failure email.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.s.outputs.signing }}
+    steps:
+      - id: s
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then echo "signing=yes" >> "$GITHUB_OUTPUT"
+          else echo "signing=no" >> "$GITHUB_OUTPUT"; echo "::notice::Signing secrets not set up yet, so no signed build was made. Upload APKs by hand, or add the secrets."; fi
+
   release:
+    needs: check
+    if: needs.check.outputs.signing == 'yes'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
