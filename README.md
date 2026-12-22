@@ -4,6 +4,11 @@
 Free and open source (GPL-3.0). No ads, no accounts, no tracking.</p>
 
 <p align="center">
+  <a href="https://github.com/RossAMataz/matazonic/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/RossAMataz/matazonic/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Licence: GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-blue"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/RossAMataz/matazonic/releases/latest"><b>Download the latest release</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#privacy-and-permissions">Privacy and permissions</a> ·
@@ -62,6 +67,15 @@ Theme backgrounds: ![Themes](docs/screenshots/theme-backgrounds.jpg)
 
 **Themes**: Retro, Dark, Light, Cool, Warm, Glass, Spoti, Applify, Bhoys, Suzi Mode and Xmas.
 
+## Matazonic Remote (phone)
+
+Control the TV from your phone, on the same Wi-Fi:
+
+- **Android app** (`MatazonicRemote.apk`): a Fire TV-style D-pad, volume (including the phone's own volume buttons), favourites, artists, playlists and albums, search, party mode and switching between TVs. It finds Matazonic TVs on the Wi-Fi by itself and takes on the TV's theme.
+- **Web remote** for iPhone and any other phone: scan the *Web remote* QR code in the TV's Settings → Phone remote. It has the same D-pad, volume, library and party mode in the browser, and can be added to the home screen.
+
+A phone pairs once by typing a 4-digit code shown on the TV. Unpaired phones can only see what's playing and, while party mode is on, add songs.
+
 ## Install
 
 1. Download `Matazonic.apk` from the [latest release](https://github.com/RossAMataz/matazonic/releases/latest). On Fire TV you can use the **Downloader** app with the release link.
@@ -78,7 +92,9 @@ Each release lists the APK's SHA-256 checksum. Every release is signed with the 
 SHA-256: 3B:E8:96:89:38:3D:E6:65:70:E8:77:4C:06:87:B1:45:73:0B:54:28:F4:C2:38:F4:A8:6E:7E:C0:86:DB:E8:2A
 ```
 
-Check it yourself with `apksigner verify --print-certs Matazonic.apk` (in the Android SDK's build-tools) and compare the "certificate SHA-256 digest" line. You can also build the APK from this source (below).
+Releases built by GitHub Actions also carry **build provenance**: proof that the APK was built by this repository's workflow from a specific commit. Check it with the [GitHub CLI](https://cli.github.com/): `gh attestation verify Matazonic.apk --repo RossAMataz/matazonic`.
+
+Check the signature yourself with `apksigner verify --print-certs Matazonic.apk` (in the Android SDK's build-tools) and compare the "certificate SHA-256 digest" line. You can also build the APK from this source (below).
 
 ## Privacy and permissions
 
@@ -111,6 +127,8 @@ cd matazonic
 ```
 
 The APK appears in `app/build/outputs/apk/debug/`. A release build needs your own signing key in a `keystore.properties` file (see `app/build.gradle.kts`). Your build will have a different signature from the official releases, so Android will ask you to uninstall one before installing the other.
+
+Run the unit tests with `./gradlew testDebugUnitTest`. Every push and pull request is built and tested automatically by [GitHub Actions](https://github.com/RossAMataz/matazonic/actions).
 
 **Tech**: Kotlin, Jetpack Compose, Media3 / ExoPlayer, OkHttp, Coil.
 

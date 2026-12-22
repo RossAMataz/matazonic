@@ -205,15 +205,28 @@ fun SettingsScreen(
             }
         }
         item {
-            Section("Phone remote", "Control Matazonic from your phone: scan the code or open the address on any phone on the same Wi-Fi.") {
+            Section("Phone remote", "Control Matazonic from your phone on the same Wi-Fi. iPhone or any phone: scan Web remote. Android: scan Android app for Matazonic Remote. Phones pair once with a code shown on the TV.") {
                 Pill("On", selected = remote) { remote = true; prefs.phoneRemote = true; PhoneRemote.start(ctx) }
                 Pill("Off", selected = !remote) { remote = false; prefs.phoneRemote = false; PhoneRemote.stop() }
-                val addr = PhoneRemote.address
-                if (remote && addr != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    val qr = remember(addr) { PhoneRemote.qr(addr).asImageBitmap() }
-                    androidx.compose.foundation.Image(qr, "QR code for $addr", Modifier.size(130.dp).clip(RoundedCornerShape(8.dp)))
-                    Spacer(Modifier.width(16.dp))
-                    Text(addr, color = Cyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                var pairedCount by remember { mutableStateOf(RemoteApi.pairedDevices().size) }
+                if (pairedCount > 0) Pill("Forget $pairedCount paired phone" + if (pairedCount == 1) "" else "s") { RemoteApi.forgetAll(); pairedCount = 0 }
+            }
+            val addr = PhoneRemote.address
+            if (remote && addr != null) Row(Modifier.padding(start = 24.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                listOf(
+                    Triple("Web remote", "iPhone and any phone", addr),
+                    Triple("Android app", "Matazonic Remote", "https://github.com/RossAMataz/matazonic/releases/latest/download/MatazonicRemote.apk"),
+                ).forEach { (label, sub, link) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val qr = remember(link) { PhoneRemote.qr(link).asImageBitmap() }
+                        androidx.compose.foundation.Image(qr, "QR code: $label", Modifier.size(140.dp).clip(RoundedCornerShape(8.dp)))
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(label, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(sub, color = Muted, fontSize = 15.sp)
+                            if (link == addr) Text(addr, color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                        }
+                    }
                 }
             }
         }

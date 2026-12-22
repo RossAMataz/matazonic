@@ -51,9 +51,11 @@ object PhoneRemote {
         if (server != null) return
         appCtx = context.applicationContext
         audio = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        RemoteApi.init(context)
         val ss = runCatching { ServerSocket(PORT) }.getOrNull() ?: return
         server = ss
         address = localIp()?.let { "http://$it:$PORT" }
+        advertise(context)
         thread(isDaemon = true, name = "phone-remote") {
             while (!ss.isClosed) {
                 val s = runCatching { ss.accept() }.getOrNull() ?: break
@@ -62,7 +64,32 @@ object PhoneRemote {
         }
     }
 
+    // Lets Matazonic Remote find this TV on the Wi-Fi (Android's network service discovery).
+    private var nsd: android.net.nsd.NsdManager? = null
+    private var nsdListener: android.net.nsd.NsdManager.RegistrationListener? = null
+
+    private fun advertise(context: Context) {
+        runCatching {
+            val m = context.applicationContext.getSystemService(Context.NSD_SERVICE) as android.net.nsd.NsdManager
+            val info = android.net.nsd.NsdServiceInfo().apply {
+                serviceName = "Matazonic ${RemoteApi.tvName()}".take(60)
+                serviceType = "_matazonic._tcp."
+                port = PORT
+            }
+            val l = object : android.net.nsd.NsdManager.RegistrationListener {
+                override fun onServiceRegistered(i: android.net.nsd.NsdServiceInfo) {}
+                override fun onRegistrationFailed(i: android.net.nsd.NsdServiceInfo, e: Int) {}
+                override fun onServiceUnregistered(i: android.net.nsd.NsdServiceInfo) {}
+                override fun onUnregistrationFailed(i: android.net.nsd.NsdServiceInfo, e: Int) {}
+            }
+            m.registerService(info, android.net.nsd.NsdManager.PROTOCOL_DNS_SD, l)
+            nsd = m; nsdListener = l
+        }
+    }
+
     fun stop() {
+        runCatching { nsdListener?.let { nsd?.unregisterService(it) } }
+        nsdListener = null
         runCatching { server?.close() }
         server = null
         address = null
@@ -85,32 +112,43 @@ object PhoneRemote {
     private fun handle(s: Socket) {
         val reader = s.getInputStream().bufferedReader()
         val requestLine = reader.readLine() ?: return
-        while (true) { val l = reader.readLine() ?: break; if (l.isEmpty()) break }
+        var token: String? = null
+        while (true) {
+            val l = reader.readLine() ?: break
+            if (l.isEmpty()) break
+            if (l.startsWith("X-Matazonic-Token:", ignoreCase = true)) token = l.substringAfter(":").trim()
+        }
         val path = requestLine.split(" ").getOrNull(1) ?: "/"
         if (path.startsWith("/art/")) { sendArt(s, path.removePrefix("/art/").substringBefore("?")); return }
+        if (path.startsWith("/icon.png")) { sendIcon(s); return }
         val (body, type) = when {
-            path.startsWith("/api/state") -> state() to "application/json"
+            path.startsWith("/api/v1/") -> RemoteApi.handle(path, params(path), token ?: params(path)["t"], ::artLink) to "application/json"
             path.startsWith("/api/share/hello") ->
                 JSONObject().put("app", "matazonic").put("sharing", ShareSetup.active).put("name", "${android.os.Build.MODEL} (${localIp()})").toString() to "application/json"
             path.startsWith("/api/share/get") ->
                 (appCtx?.let { ShareSetup.answer(it, params(path)["code"].orEmpty()) } ?: "{\"ok\":false}") to "application/json"
-            path.startsWith("/api/search") -> search(params(path)["q"].orEmpty()) to "application/json"
-            path.startsWith("/api/add") -> {
-                val p = params(path)
-                add(p["id"].orEmpty(), p["next"] == "1") to "application/json"
-            }
-            path.startsWith("/api/cmd") -> {
-                val q = path.substringAfter("?", "")
-                val params = q.split("&").mapNotNull { p -> p.split("=").takeIf { it.size == 2 }?.let { it[0] to java.net.URLDecoder.decode(it[1], "UTF-8") } }.toMap()
-                command(params["c"] ?: "", params["i"]?.toIntOrNull())
-                "{\"ok\":true}" to "application/json"
-            }
-            else -> PAGE to "text/html; charset=utf-8"
+            else -> page() to "text/html; charset=utf-8"
         }
         val bytes = body.toByteArray()
         val out = s.getOutputStream()
         out.write("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
         out.write(bytes)
+        out.flush()
+    }
+
+    private var pageCache: String? = null
+    private fun page(): String = pageCache ?: runCatching {
+        appCtx!!.assets.open("remote.html").bufferedReader().use { it.readText() }
+    }.getOrDefault(PAGE).also { pageCache = it }
+
+    private fun sendIcon(s: Socket) {
+        val out = s.getOutputStream()
+        val bytes = runCatching { appCtx!!.resources.openRawResource(R.drawable.ic_launcher).use { it.readBytes() } }.getOrNull()
+        if (bytes == null) out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+        else {
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: ${bytes.size}\r\nCache-Control: max-age=86400\r\nConnection: close\r\n\r\n".toByteArray())
+            out.write(bytes)
+        }
         out.flush()
     }
 
