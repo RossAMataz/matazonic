@@ -1,0 +1,5 @@
+<p>Matazonic is a free, open-source music player for your own <b>Navidrome</b> (Subsonic / OpenSubsonic) server, designed for Android TV and Fire TV remotes. Every feature works with the arrows, OK, Back and Menu buttons.</p>
+<p><b>Home</b>: continue listening, genre mixes with their own artwork, decades, because you played…, recently added, favourites, most played, rediscover, on this day, radio and top tracks. Choose which rows show and in what order.</p>
+<p><b>Playing</b>: blurred-artwork player with up next or synced lyrics, karaoke lyrics, equaliser, ReplayGain, crossfade, skip silence, playback speed, volume and bass boost, mono, sleep timer, wake-up alarm, DLNA casting and screensavers.</p>
+<p><b>More</b>: Audiobookshelf audiobooks and podcasts, multi-room (move music to another TV or play on two at once), profiles with PINs, a kids profile, 11 themes or your own background, party mode, and a phone remote (Android app, home-screen widget, watch app, or a web page for iPhone).</p>
+<p>No ads, no accounts, no tracking. It talks only to your own servers and to GitHub to check for updates.</p>

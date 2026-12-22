@@ -8,6 +8,11 @@ import coil.memory.MemoryCache
 
 /** Sets up the artwork cache, so covers load from the box instead of the server after the first time. */
 class MatazonicApp : Application(), ImageLoaderFactory {
+    override fun onCreate() {
+        super.onCreate()
+        Rooms.init(this)
+    }
+
     override fun newImageLoader(): ImageLoader {
         val mb = Profiles.artCacheMb(this)
         return ImageLoader.Builder(this)

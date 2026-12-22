@@ -36,21 +36,24 @@ Theme backgrounds: ![Themes](docs/screenshots/theme-backgrounds.jpg)
 ## Features
 
 **Home**
-- Side menu: Home, Search, Library, Playlists, Now playing, Your year, Settings
+- Side menu: Home, Search, Library, Playlists, Audiobooks, Now playing, Your year, Settings
+- Choose which home rows show and in what order (Settings › Themes & home screen)
 - Continue listening, quick tiles (Favourite albums, Most played, Rediscover, On this day)
-- Your mixes (by genre), Decades, Because you played…, Recently played, Recently added, Discover, internet radio
+- Your mixes (by genre, each with its own artwork), Decades, Because you played…, Recently played, Recently added, Discover, internet radio
 - Choose all Navidrome libraries or only some
 - A mini player on every tab
 - ≡ (Menu) on any album: play, shuffle, play next, add to queue, add to playlist, go to artist
 
 **Playing**
 - Blurred-artwork player with Up next or synced lyrics beside it, and full-screen karaoke lyrics
-- Equaliser presets, ReplayGain (track/album), crossfade, skip silence
+- Equaliser presets, ReplayGain (track/album, with adjustment and a level for untagged songs), crossfade, skip silence
+- Playback speed, volume boost, bass boost and mono
 - Sleep timer that fades out; wake-up alarm that fades in
 - Transcoding (320–128 kbps MP3) with working seeking
 - Song radio and artist radio, star ratings, favourites, queue editing, save queue as playlist
 - Cast to DLNA / UPnP speakers and amplifiers
 - Visualiser, clock and artwork screensavers
+- **Audiobookshelf**: audiobooks and podcasts, with your place kept in sync with the server
 
 **Browsing**
 - Search songs, albums, artists and playlists, with voice search where the device supports it
@@ -63,9 +66,12 @@ Theme backgrounds: ![Themes](docs/screenshots/theme-backgrounds.jpg)
 - Kids profile limited to chosen libraries
 - Phone remote page (scan a QR code); optional party mode so guests can add songs
 - Copy your whole setup to another TV with a 6-digit code
+- **Multi-room**: move what's playing to another TV, or play on two TVs at once in sync
 - Home and away server addresses (great with Tailscale), and "Find Navidrome on my Wi-Fi"
 
-**Themes**: Retro, Dark, Light, Cool, Warm, Glass, Spoti, Applify, Bhoys, Suzi Mode and Xmas.
+**Themes**: Retro, Dark, Light, Cool, Warm, Glass, Spoti, Applify, Bhoys, Suzi Mode and Xmas, or your own background picture (from a folder on the TV, a USB stick, or sent from your phone).
+
+**Also**: a Matazonic row on the Google TV / Android TV home screen (recently played albums), and screen-reader (TalkBack) labels on every control.
 
 ## Matazonic Remote (phone)
 
@@ -74,7 +80,10 @@ Control the TV from your phone, on the same Wi-Fi:
 - **Android app** (`MatazonicRemote.apk`): a Fire TV-style D-pad, volume (including the phone's own volume buttons), favourites, artists, playlists and albums, search, party mode and switching between TVs. It finds Matazonic TVs on the Wi-Fi by itself and takes on the TV's theme.
 - **Web remote** for iPhone and any other phone: scan the *Web remote* QR code in the TV's Settings → Phone remote. It has the same D-pad, volume, library and party mode in the browser, and can be added to the home screen.
 
-A phone pairs once by typing a 4-digit code shown on the TV. Unpaired phones can only see what's playing and, while party mode is on, add songs.
+- **Home-screen widget and notification controls** in the Android app: play, pause, skip and volume without opening it.
+- **Watch app** (`MatazonicWatch.apk`, Wear OS 3+): play/pause, skip, favourite, and volume with the crown. It connects straight to the TV over the watch's own Wi-Fi, so it doesn't need Google services or the phone.
+
+A phone or watch pairs once by typing a 4-digit code shown on the TV. Unpaired phones can only see what's playing and, while party mode is on, add songs.
 
 ## Install
 
@@ -102,7 +111,8 @@ Matazonic has **no analytics, no ads and no third-party services**. It connects 
 
 - **Your Navidrome server**, to browse and stream your music.
 - **api.github.com**, to check this repo for a newer release (and download it if you choose to update).
-- **Your own network**, only for the features you use: finding DLNA speakers, the phone remote page, copying your setup to another TV, and "Find Navidrome on my Wi-Fi".
+- **Your Audiobookshelf server**, only if you add one. Matazonic keeps a sign-in token for it, never the password.
+- **Your own network**, only for the features you use: finding DLNA speakers, the phone remote page, multi-room, copying your setup to another TV, and "Find Navidrome on my Wi-Fi".
 
 Your server address, username and password are stored only in the app's private storage on the device. Requests to Navidrome use Subsonic token authentication (a salted hash), so the password itself isn't sent with each request. Artist bios and photos come from your Navidrome server (which may fetch them from Last.fm if you've set that up), not from Matazonic.
 
@@ -113,8 +123,10 @@ Your server address, username and password are stored only in the app's private 
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` | Keep music playing with the screen off |
 | `REQUEST_INSTALL_PACKAGES` | Install updates you choose to download from this repo |
 | `SCHEDULE_EXACT_ALARM` | The wake-up alarm (only if you turn it on) |
+| `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE` | Pick your own background picture (asked only when you choose a folder) |
+| `WRITE_EPG_DATA` | The Matazonic row on the Google TV / Android TV home screen |
 
-No access to contacts, location, microphone, camera or your files. See [SECURITY.md](SECURITY.md) for details on the local-network features.
+No access to contacts, location, microphone or camera, and no files other than pictures you choose. See [SECURITY.md](SECURITY.md) for details on the local-network features.
 
 ## Build it yourself
 

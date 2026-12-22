@@ -8,3 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = "Matazonic"
 include(":app")
 include(":remote")
+include(":wear")

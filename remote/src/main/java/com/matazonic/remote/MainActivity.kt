@@ -131,8 +131,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); model.startPolling() }
-    override fun onStop() { model.stopPolling(); super.onStop() }
+    override fun onStart() { super.onStart(); model.startPolling(); NowService.stop(this) }
+    override fun onStop() {
+        model.stopPolling()
+        // Keep TV controls in the notification shade while music is playing and the app is in the background.
+        if (model.now.playing && model.now.paired) NowService.start(this)
+        super.onStop()
+    }
 
     // The phone's volume buttons turn the TV up and down.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -644,6 +649,24 @@ fun TvsScreen(m: RemoteModel) {
                     Note("Turn the TV up and down while this app is open")
                 }
                 Switch(volKeys, { volKeys = it; m.store.volumeKeys = it }, colors = SwitchDefaults.colors(checkedTrackColor = T.p.accent, checkedThumbColor = T.p.onAccent))
+            }
+        }
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            var notify by remember { mutableStateOf(m.store.notifyControls) }
+            val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+                notify = ok; m.store.notifyControls = ok
+            }
+            Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(T.p.panel).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Controls in notifications", color = T.p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Note("Play, pause and skip from the notification shade and lock screen while the TV is playing. There's also a home-screen widget: long-press your home screen › Widgets › Matazonic Remote.")
+                }
+                Switch(notify, { on ->
+                    if (on && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else { notify = on; m.store.notifyControls = on }
+                }, colors = SwitchDefaults.colors(checkedTrackColor = T.p.accent, checkedThumbColor = T.p.onAccent))
             }
         }
         item {

@@ -57,6 +57,11 @@ class Store(context: Context) {
     var name: String
         get() = sp.getString("name", "") ?: ""
         set(v) = sp.edit().putString("name", v).apply()
+
+    /** TV controls in the notification shade while the app is in the background. */
+    var notifyControls: Boolean
+        get() = sp.getBoolean("notifyControls", true)
+        set(v) = sp.edit().putBoolean("notifyControls", v).apply()
 }
 
 class TvError(msg: String) : Exception(msg)

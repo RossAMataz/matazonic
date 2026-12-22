@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- TV controls in the notification shade while the app is in the background. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:label="Matazonic Remote"
@@ -30,5 +34,16 @@
                 <data android:scheme="matazonic" android:host="connect" />
             </intent-filter>
         </activity>
+        <receiver android:name=".ControlReceiver" android:exported="false" />
+        <receiver android:name=".RemoteWidget" android:exported="true" android:label="Matazonic Remote">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_remote_info" />
+        </receiver>
+        <service android:name=".NowService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows play, pause and skip controls for a TV on the same Wi-Fi while the remote is in the background" />
+        </service>
     </application>
 </manifest>
