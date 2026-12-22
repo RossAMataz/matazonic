@@ -1,0 +1,19 @@
+# Build output
+build/
+.gradle/
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine settings
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing: NEVER commit these
+*.jks
+*.keystore
+keystore.properties
