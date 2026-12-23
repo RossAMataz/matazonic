@@ -297,14 +297,33 @@ fun RemoteScreen(net: Net, tv: Tv, onForget: () -> Unit) {
         Text(artist, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(onClick = { cmd("prev") }, Modifier.size(42.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Panel)) { Text("⏮", fontSize = 16.sp) }
-            Button(onClick = { playing = !playing; cmd("toggle") }, Modifier.size(56.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Pink)) { Text(if (playing) "⏸" else "▶", fontSize = 22.sp, color = Color.White) }
-            Button(onClick = { cmd("next") }, Modifier.size(42.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Panel)) { Text("⏭", fontSize = 16.sp) }
+            Button(onClick = { cmd("prev") }, Modifier.size(42.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Panel)) { Glyph("prev", 16.dp) }
+            Button(onClick = { playing = !playing; cmd("toggle") }, Modifier.size(56.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Pink)) { Glyph(if (playing) "pause" else "play", 22.dp) }
+            Button(onClick = { cmd("next") }, Modifier.size(42.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Panel)) { Glyph("next", 16.dp) }
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { cmd("voldown") }, Modifier.size(width = 52.dp, height = 30.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Panel)) { Text("Vol −", fontSize = 11.sp) }
             Button(onClick = { cmd("volup") }, Modifier.size(width = 52.dp, height = 30.dp), colors = ButtonDefaults.buttonColors(backgroundColor = Panel)) { Text("Vol +", fontSize = 11.sp) }
+        }
+    }
+}
+
+/** Play, pause and skip icons drawn directly, as watch fonts often lack the media symbols. */
+@Composable
+fun Glyph(kind: String, size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width; val h = this.size.height
+        fun tri(x0: Float, x1: Float) = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * x0, h * 0.15f); lineTo(w * x1, h * 0.5f); lineTo(w * x0, h * 0.85f); close()
+        }
+        fun bar(x: Float, wd: Float) = drawRect(Color.White, androidx.compose.ui.geometry.Offset(w * x, h * 0.15f), androidx.compose.ui.geometry.Size(w * wd, h * 0.7f))
+        when (kind) {
+            "play" -> drawPath(tri(0.25f, 0.85f), Color.White)
+            "pause" -> { bar(0.22f, 0.2f); bar(0.58f, 0.2f) }
+            "next" -> { drawPath(tri(0.12f, 0.68f), Color.White); bar(0.72f, 0.14f) }
+            "prev" -> { bar(0.14f, 0.14f); drawPath(androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.88f, h * 0.15f); lineTo(w * 0.32f, h * 0.5f); lineTo(w * 0.88f, h * 0.85f); close() }, Color.White) }
         }
     }
 }
