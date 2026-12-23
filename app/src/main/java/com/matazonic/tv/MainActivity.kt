@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         ThemeState.current = Themes.byName(Prefs(this).theme)
         PlayerConn.connect(applicationContext)
         handleWake(intent)
+        DeepLink.handle(intent?.data)
         // Button presses from Matazonic Remote on a phone.
         RemoteApi.keySink = { code ->
             if (code == -1) startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handleWake(intent)
+        DeepLink.handle(intent.data)
     }
 
     private fun handleWake(i: android.content.Intent?) {
@@ -93,6 +95,13 @@ fun App() {
         home.search.query = q
     }
     LaunchedEffect(Unit) { WakeAlarm.schedule(ctx) }
+    // An album chosen from the TV's home-screen row.
+    LaunchedEffect(DeepLink.album, api) {
+        val id = DeepLink.album ?: return@LaunchedEffect
+        if (api == null) return@LaunchedEffect
+        DeepLink.album = null
+        stack.add(Screen.AlbumPage(id))
+    }
     LaunchedEffect(WakeAlarm.ringing, api) {
         val a = api ?: return@LaunchedEffect
         if (WakeAlarm.ringing && WakeAlarm.ring(ctx, a) && stack.lastOrNull() != Screen.NowPlaying) stack.add(Screen.NowPlaying)
@@ -112,9 +121,14 @@ fun App() {
         profile = id
     }
 
+    LaunchedEffect(profile) { CustomBg.load(prefs) }
     val backdrop = ThemeState.current.backdrop
     val backdropImage = ThemeState.current.backdropImage
-    if (backdropImage != null) androidx.compose.foundation.Image(
+    val ownBg = CustomBg.file
+    if (ownBg != null) coil.compose.AsyncImage(
+        coil.request.ImageRequest.Builder(ctx).data(ownBg).memoryCacheKey(ownBg.path).diskCachePolicy(coil.request.CachePolicy.DISABLED).build(),
+        null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+    ) else if (backdropImage != null) androidx.compose.foundation.Image(
         androidx.compose.ui.res.painterResource(backdropImage), null, Modifier.fillMaxSize(),
         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
     )
@@ -123,6 +137,7 @@ fun App() {
         val onAlbum: (String) -> Unit = { go(Screen.AlbumPage(it)) }
         val onArtist: (String) -> Unit = { go(Screen.ArtistPage(it)) }
         val onNowPlaying: () -> Unit = { if (stack.lastOrNull() != Screen.NowPlaying) go(Screen.NowPlaying) }
+        PlayerConn.openPlayer = onNowPlaying
         when (val s = stack.last()) {
             Screen.Login -> LoginScreen(prefs) { newApi ->
                 api = newApi

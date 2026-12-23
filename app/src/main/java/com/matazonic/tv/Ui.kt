@@ -37,6 +37,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -186,6 +190,10 @@ fun Focusable(
     focusScale: Float = 1.06f,
     background: (Boolean) -> Color = { if (it) PanelHi else Panel },
     onLongClick: (() -> Unit)? = null,
+    /** What a screen reader (TalkBack) says for this control, when its text doesn't say it already. */
+    label: String? = null,
+    /** Extra state a screen reader announces, e.g. "Selected". */
+    state: String? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -193,6 +201,14 @@ fun Focusable(
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(
+                if (label == null && state == null) Modifier
+                else Modifier.semantics(mergeDescendants = true) {
+                    label?.let { contentDescription = it }
+                    state?.let { stateDescription = it }
+                    role = androidx.compose.ui.semantics.Role.Button
+                }
+            )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
@@ -218,6 +234,7 @@ fun Pill(text: String, modifier: Modifier = Modifier, focusRequester: FocusReque
     Focusable(
         onClick, modifier, RoundedCornerShape(50), focusRequester,
         background = { when { it -> Pink; selected -> PanelHi; else -> Panel } },
+        label = text, state = if (selected) "Selected" else null,
     ) { f ->
         Text(
             if (selected && !f) "✓  $text" else text,
@@ -251,10 +268,14 @@ fun GlyphIcon(glyph: Glyph, dim: Dp, color: Color) {
 }
 
 @Composable
-fun RoundButton(glyph: Glyph, size: Dp, focusRequester: FocusRequester? = null, primary: Boolean = false, onClick: () -> Unit) {
+fun RoundButton(glyph: Glyph, size: Dp, focusRequester: FocusRequester? = null, primary: Boolean = false, label: String? = null, onClick: () -> Unit) {
     Focusable(
         onClick, Modifier.size(size), CircleShape, focusRequester, focusScale = 1.12f,
         background = { if (it) Pink else if (primary) PanelHi else Color.Transparent },
+        label = label ?: when (glyph) {
+            Glyph.Play -> "Play"; Glyph.Pause -> "Pause"; Glyph.Next -> "Next track"
+            Glyph.Prev -> "Previous track"; Glyph.Rewind -> "Rewind"; Glyph.Forward -> "Fast forward"
+        },
     ) { f ->
         Box(Modifier.align(Alignment.Center)) { GlyphIcon(glyph, size * 0.46f, if (f) OnAccent else Ink) }
     }

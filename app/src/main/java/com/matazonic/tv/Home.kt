@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -73,13 +74,14 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-enum class Tab { Home, Search, Library, Playlists }
+enum class Tab { Home, Search, Library, Playlists, Books }
 
 /** Survives trips to album pages, so coming back lands where you left off. */
 class HomeState {
     var tab by mutableStateOf(Tab.Home)
     var recent by mutableStateOf<List<Album>>(emptyList())
-    var rows by mutableStateOf<List<Pair<String, List<Album>>>>(emptyList())
+    /** Album rows by row id (see HomeRows): title and albums. */
+    var rows by mutableStateOf<Map<String, Pair<String, List<Album>>>>(emptyMap())
     var topAlbums by mutableStateOf<List<Album>>(emptyList())
     var topSongs by mutableStateOf<List<Song>>(emptyList())
     var playlists by mutableStateOf<List<Playlist>>(emptyList())
@@ -158,13 +160,20 @@ fun HomeScreen(
                 val freq = frequent.await()
                 val star = starred.await()
                 state.recent = recent.await()
+                val iso0 = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+                val cutoff0 = iso0.format(Date(System.currentTimeMillis() - 60L * 24 * 3600 * 1000))
+                val today0 = SimpleDateFormat("MM-dd", Locale.US).format(Date())
+                val year0 = Calendar.getInstance().get(Calendar.YEAR).toString()
+                val hist = history.await()
                 state.rows = listOfNotNull(
-                    xmas?.await()?.takeIf { it.isNotEmpty() }?.let { "Christmas" to it },
-                    "Recently added" to newest.await(),
-                    "Favourite albums" to star,
-                    "Most played" to freq,
-                    "Discover" to random.await(),
-                ).filter { it.second.isNotEmpty() }
+                    xmas?.await()?.let { "christmas" to ("Christmas" to it) },
+                    "newest" to ("Recently added" to newest.await()),
+                    "favourites" to ("Favourite albums" to star),
+                    "mostPlayed" to ("Most played" to freq),
+                    "discover" to ("Discover" to random.await()),
+                    "rediscover" to ("Rediscover" to (star + freq).distinctBy { it.id }.filter { it.played.isNotBlank() && it.played < cutoff0 }.sortedBy { it.played }),
+                    "onThisDay" to ("On this day" to hist.filter { it.created.length >= 10 && it.created.substring(5, 10) == today0 && !it.created.startsWith(year0) }),
+                ).filter { it.second.second.isNotEmpty() }.toMap()
                 state.topAlbums = freq.filter { it.playCount > 0 }.take(5)
                 state.topSongs = top.await()
                 state.playlists = pl.await()
@@ -179,16 +188,17 @@ fun HomeScreen(
                     "Favourite albums" to star,
                     "Most played" to freq,
                     "Rediscover" to (star + freq).distinctBy { it.id }.filter { it.played.isNotBlank() && it.played < cutoff }.sortedBy { it.played },
-                    "On this day" to history.await().filter { it.created.length >= 10 && it.created.substring(5, 10) == today && !it.created.startsWith(thisYear) },
+                    "On this day" to hist.filter { it.created.length >= 10 && it.created.substring(5, 10) == today && !it.created.startsWith(thisYear) },
                 )
             }
             if (state.rows.isEmpty() && state.recent.isEmpty()) throw SubsonicException("Couldn't load your music. Check the server is on.")
+            scope.launch { TvChannel.update(appCtx, api, (state.recent + state.rows["favourites"]?.second.orEmpty()).distinctBy { it.id }) }
             state.loadedFor = selected
             // Warm the artwork cache in the background, a few at a time, so scrolling later is instant.
             val ctxApp = appCtx
             scope.launch {
                 delay(4000)
-                val urls = (state.recent + state.rows.flatMap { it.second } + state.topAlbums + state.collections.values.flatten())
+                val urls = (state.recent + state.rows.values.flatMap { it.second } + state.topAlbums + state.collections.values.flatten())
                     .distinctBy { it.id }.mapNotNull { api.coverUrl(it.coverArt, 300) } +
                     state.collections.values.mapNotNull { api.coverUrl(it.firstOrNull()?.coverArt, 150) }
                 val loader = coil.Coil.imageLoader(ctxApp)
@@ -242,6 +252,7 @@ fun HomeScreen(
           Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.tab == Tab.Library -> BrowsePane(api, state.browse, onAlbum, onArtist)
+                state.tab == Tab.Books -> AudiobooksPane(prefs, firstContent, onNowPlaying)
                 state.tab == Tab.Search -> SearchPane(api, state.search, onAlbum, onArtist, onPlaylist, state.playlists, onNowPlaying)
                 state.loading && state.rows.isEmpty() -> Centered("Loading your music…")
                 state.error != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -260,6 +271,7 @@ fun HomeScreen(
             state, prefs.user, libLabel,
             onNowPlaying = onNowPlaying, onSettings = onSettings, onLibraries = { picker = true },
             onWrapped = if (api.allowed.isEmpty()) onWrapped else null,
+            books = Abs.connected(prefs) && Abs.version >= 0,
         )
     }
 
@@ -275,7 +287,7 @@ fun HomeScreen(
 @Composable
 private fun SideMenu(
     state: HomeState, user: String, libLabel: String,
-    onNowPlaying: () -> Unit, onSettings: () -> Unit, onLibraries: () -> Unit, onWrapped: (() -> Unit)? = null,
+    onNowPlaying: () -> Unit, onSettings: () -> Unit, onLibraries: () -> Unit, onWrapped: (() -> Unit)? = null, books: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     val width by animateDpAsState(if (open) RAIL_OPEN.dp else RAIL_COLLAPSED.dp, label = "rail")
@@ -294,6 +306,7 @@ private fun SideMenu(
         MenuEntry(Icons.Filled.Search, "Search", state.tab == Tab.Search, open) { state.tab = Tab.Search }
         MenuEntry(Icons.Filled.List, "Library", state.tab == Tab.Library, open) { state.tab = Tab.Library }
         MenuEntry(Icons.Filled.Star, "Playlists", state.tab == Tab.Playlists, open) { state.tab = Tab.Playlists }
+        if (books) MenuEntry(Icons.Filled.Person, "Audiobooks", state.tab == Tab.Books, open) { state.tab = Tab.Books }
         if (PlayerConn.hasMedia) MenuEntry(Icons.Filled.PlayArrow, "Now playing", false, open, onClick = onNowPlaying)
         if (onWrapped != null) MenuEntry(Icons.Filled.Favorite, "Your ${Calendar.getInstance().get(Calendar.YEAR)}", false, open, onClick = onWrapped)
         MenuEntry(Icons.Filled.Settings, "Settings", false, open, onClick = onSettings)
@@ -342,33 +355,39 @@ private fun HomeFeed(
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when { hour < 12 -> "Good morning"; hour < 18 -> "Good afternoon"; else -> "Good evening" }
     val name = prefs.user.replaceFirstChar { it.uppercase() }
+    val layout = remember(HomeRows.version, prefs.profileId) { HomeRows.load(prefs) }
 
     LazyColumn(state = state.list, contentPadding = PaddingValues(top = 30.dp, bottom = 60.dp)) {
         item(key = "greeting") {
             Text("$greeting, $name", color = Ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 40.dp, bottom = 12.dp))
         }
-        item(key = "top") {
-            Row(Modifier.padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ContinueCard(Modifier.width(400.dp), if (PlayerConn.hasMedia) firstContent else null, onNowPlaying)
-                // Quick tiles
-                val tiles = listOf("Favourite albums", "Most played", "Rediscover", "On this day")
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    tiles.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { t ->
-                                val albums = state.collections[t].orEmpty()
-                                val first = !PlayerConn.hasMedia && t == tiles[0]
-                                Focusable(
-                                    { state.openCollection = t; state.lastFocused = "q$t" },
-                                    Modifier.weight(1f).height(60.dp),
-                                    RoundedCornerShape(10.dp), mark("q$t") ?: if (first) firstContent else null, focusScale = 1.04f,
-                                    background = { if (it) PanelHi else Panel.copy(alpha = 0.7f) },
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        AsyncImage(api.coverUrl(albums.firstOrNull()?.coverArt, 150), null, Modifier.size(60.dp).background(PanelHi), contentScale = ContentScale.Crop)
-                                        Column(Modifier.padding(horizontal = 12.dp)) {
-                                            Text(t, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(if (albums.isEmpty()) "Nothing yet" else "${albums.size} albums", color = Muted, fontSize = 12.sp)
+        layout.filter { it.shown }.forEach { row ->
+            when (row.id) {
+                "top" -> {
+                item(key = "top") {
+                    Row(Modifier.padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ContinueCard(Modifier.width(400.dp), if (PlayerConn.hasMedia) firstContent else null, onNowPlaying)
+                        // Quick tiles
+                        val tiles = listOf("Favourite albums", "Most played", "Rediscover", "On this day")
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            tiles.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    pair.forEach { t ->
+                                        val albums = state.collections[t].orEmpty()
+                                        val first = !PlayerConn.hasMedia && t == tiles[0]
+                                        Focusable(
+                                            { state.openCollection = t; state.lastFocused = "q$t" },
+                                            Modifier.weight(1f).height(60.dp),
+                                            RoundedCornerShape(10.dp), mark("q$t") ?: if (first) firstContent else null, focusScale = 1.04f,
+                                            background = { if (it) PanelHi else Panel.copy(alpha = 0.7f) },
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                AsyncImage(api.coverUrl(albums.firstOrNull()?.coverArt, 150), null, Modifier.size(60.dp).background(PanelHi), contentScale = ContentScale.Crop)
+                                                Column(Modifier.padding(horizontal = 12.dp)) {
+                                                    Text(t, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(if (albums.isEmpty()) "Nothing yet" else "${albums.size} albums", color = Muted, fontSize = 12.sp)
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -376,129 +395,148 @@ private fun HomeFeed(
                         }
                     }
                 }
-            }
-        }
-        if (state.mixes.isNotEmpty()) item(key = "mixes") {
-            RowTitle("Your mixes")
-            LazyRow(
-                state = state.rowStates.getOrPut("mixes") { LazyListState() },
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
-            ) {
-                itemsIndexed(state.mixes, key = { _, g -> "m" + g.name }) { i, g ->
-                    Column(Modifier.width(150.dp)) {
-                        Focusable(
-                            {
-                                state.lastFocused = "m" + g.name
-                                PlayerConn.toast = "Starting ${g.name} mix…"
-                                scope.launch {
-                                    runCatching { api.randomSongs(60, null, g.name) }
-                                        .onSuccess { if (it.isNotEmpty()) { PlayerConn.play(api, it); onNowPlaying() } else PlayerConn.toast = "No songs in ${g.name}" }
-                                        .onFailure { PlayerConn.toast = "Couldn't start mix: ${it.message}" }
+                }
+                "mixes" -> {
+                if (state.mixes.isNotEmpty()) item(key = "mixes") {
+                    RowTitle("Your mixes")
+                    LazyRow(
+                        state = state.rowStates.getOrPut("mixes") { LazyListState() },
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
+                    ) {
+                        itemsIndexed(state.mixes, key = { _, g -> "m" + g.name }) { i, g ->
+                            Column(Modifier.width(150.dp)) {
+                                Focusable(
+                                    {
+                                        state.lastFocused = "m" + g.name
+                                        PlayerConn.toast = "Starting ${g.name} mix…"
+                                        scope.launch {
+                                            runCatching { api.randomSongs(60, null, g.name) }
+                                                .onSuccess { if (it.isNotEmpty()) { PlayerConn.play(api, it); onNowPlaying() } else PlayerConn.toast = "No songs in ${g.name}" }
+                                                .onFailure { PlayerConn.toast = "Couldn't start mix: ${it.message}" }
+                                        }
+                                    },
+                                    Modifier.size(150.dp), RoundedCornerShape(12.dp), mark("m" + g.name), focusScale = 1.08f,
+                                    background = { Color.Transparent },
+                                ) {
+                                    androidx.compose.foundation.Image(
+                                        androidx.compose.ui.res.painterResource(MixArt.forGenre(g.name)), "${g.name} mix",
+                                        Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                                    )
+                                    Text("MIX", Modifier.align(Alignment.TopEnd).padding(10.dp), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(g.name, Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
-                            },
-                            Modifier.size(150.dp), RoundedCornerShape(12.dp), mark("m" + g.name), focusScale = 1.08f,
-                            background = { Color.Transparent },
-                        ) {
-                            Box(Modifier.fillMaxSize().background(mixColours[i % mixColours.size]))
-                            Text("MIX", Modifier.align(Alignment.TopEnd).padding(10.dp), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text(g.name, Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        Text("${g.albumCount} albums", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 2.dp))
-                    }
-                }
-            }
-        }
-        item(key = "decades") {
-            RowTitle("Decades")
-            val decades = listOf(1960, 1970, 1980, 1990, 2000, 2010, 2020)
-            LazyRow(
-                state = state.rowStates.getOrPut("decades") { LazyListState() },
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
-            ) {
-                itemsIndexed(decades, key = { _, d -> "d$d" }) { i, d ->
-                    val title = "The ${d.toString().takeLast(2)}s"
-                    Focusable(
-                        {
-                            state.lastFocused = "d$d"
-                            val cached = state.collections[title]
-                            if (cached != null) { state.openCollection = title; return@Focusable }
-                            PlayerConn.toast = "Finding albums from the ${d.toString().takeLast(2)}s…"
-                            scope.launch {
-                                runCatching { music.albumsBetween(d, d + 9, 80) }
-                                    .onSuccess { state.collections = state.collections + (title to it); state.openCollection = title }
-                                    .onFailure { PlayerConn.toast = "Couldn't load: ${it.message}" }
+                                Text("${g.albumCount} albums", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 2.dp))
                             }
-                        },
-                        Modifier.width(150.dp).height(84.dp), RoundedCornerShape(12.dp), mark("d$d"), focusScale = 1.08f,
-                        background = { Color.Transparent },
-                    ) {
-                        Box(Modifier.fillMaxSize().background(mixColours[(i + 3) % mixColours.size]))
-                        Text(title, Modifier.align(Alignment.Center), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                    }
-                }
-            }
-        }
-        if (state.radio.isNotEmpty()) item(key = "radio") {
-            RowTitle("Radio")
-            LazyRow(
-                state = state.rowStates.getOrPut("radio") { LazyListState() },
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
-            ) {
-                itemsIndexed(state.radio, key = { _, r -> "radio" + r.id }) { i, r ->
-                    Focusable(
-                        { state.lastFocused = "radio" + r.id; PlayerConn.playRadio(api, r, onNowPlaying) },
-                        Modifier.width(190.dp).height(84.dp), RoundedCornerShape(12.dp), mark("radio" + r.id), focusScale = 1.08f,
-                        background = { Color.Transparent },
-                    ) {
-                        Box(Modifier.fillMaxSize().background(mixColours[(i + 5) % mixColours.size]))
-                        Text("● LIVE", Modifier.align(Alignment.TopEnd).padding(8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(r.name, Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        state.because?.let { (seed, albums) ->
-            item(key = "because") {
-                RowTitle("Because you played $seed")
-                AlbumRow(api, state, "because", albums, mark, onAlbum)
-            }
-        }
-        if (state.recent.isNotEmpty()) item(key = "recent") {
-            RowTitle("Recently played")
-            LazyRow(
-                state = state.rowStates.getOrPut("recent") { LazyListState() },
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
-            ) {
-                items(state.recent, key = { "r" + it.id }) { a ->
-                    ArtTile(api, a.coverArt, a.name, 120.dp, mark("r" + a.id), onFocus = { state.lastFocused = "r" + a.id }, onLongClick = { AlbumHold.open(a) }) { onAlbum(a.id) }
-                }
-            }
-        }
-        itemsIndexed(state.rows, key = { _, r -> r.first }) { _, (title, albums) ->
-            RowTitle(title)
-            AlbumRow(api, state, title, albums, mark, onAlbum)
-        }
-        if (state.topSongs.isNotEmpty() || state.topAlbums.isNotEmpty()) item(key = "tops") {
-            Row(Modifier.padding(horizontal = 40.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Top tracks", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-                    if (state.topSongs.isEmpty()) Text("Play some music and your top tracks appear here", color = Muted, fontSize = 14.sp)
-                    state.topSongs.forEachIndexed { i, s ->
-                        TopRow(i + 1, api.coverUrl(s.coverArt, 120), s.title, s.artist, mark("t" + s.id), onFocus = { state.lastFocused = "t" + s.id }) {
-                            PlayerConn.play(api, state.topSongs, i); onNowPlaying()
                         }
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Top albums", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
-                    state.topAlbums.forEachIndexed { i, a ->
-                        TopRow(i + 1, api.coverUrl(a.coverArt, 120), a.name, "${a.artist} · ${a.playCount} plays", mark("ta" + a.id), onFocus = { state.lastFocused = "ta" + a.id }, onLongClick = { AlbumHold.open(a) }) {
-                            onAlbum(a.id)
+                }
+                "decades" -> {
+                item(key = "decades") {
+                    RowTitle("Decades")
+                    val decades = listOf(1960, 1970, 1980, 1990, 2000, 2010, 2020)
+                    LazyRow(
+                        state = state.rowStates.getOrPut("decades") { LazyListState() },
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
+                    ) {
+                        itemsIndexed(decades, key = { _, d -> "d$d" }) { i, d ->
+                            val title = "The ${d.toString().takeLast(2)}s"
+                            Focusable(
+                                {
+                                    state.lastFocused = "d$d"
+                                    val cached = state.collections[title]
+                                    if (cached != null) { state.openCollection = title; return@Focusable }
+                                    PlayerConn.toast = "Finding albums from the ${d.toString().takeLast(2)}s…"
+                                    scope.launch {
+                                        runCatching { music.albumsBetween(d, d + 9, 80) }
+                                            .onSuccess { state.collections = state.collections + (title to it); state.openCollection = title }
+                                            .onFailure { PlayerConn.toast = "Couldn't load: ${it.message}" }
+                                    }
+                                },
+                                Modifier.width(150.dp).height(84.dp), RoundedCornerShape(12.dp), mark("d$d"), focusScale = 1.08f,
+                                background = { Color.Transparent },
+                            ) {
+                                Box(Modifier.fillMaxSize().background(mixColours[(i + 3) % mixColours.size]))
+                                Text(title, Modifier.align(Alignment.Center), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                            }
                         }
+                    }
+                }
+                }
+                "radio" -> {
+                if (state.radio.isNotEmpty()) item(key = "radio") {
+                    RowTitle("Radio")
+                    LazyRow(
+                        state = state.rowStates.getOrPut("radio") { LazyListState() },
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
+                    ) {
+                        itemsIndexed(state.radio, key = { _, r -> "radio" + r.id }) { i, r ->
+                            Focusable(
+                                { state.lastFocused = "radio" + r.id; PlayerConn.playRadio(api, r, onNowPlaying) },
+                                Modifier.width(190.dp).height(84.dp), RoundedCornerShape(12.dp), mark("radio" + r.id), focusScale = 1.08f,
+                                background = { Color.Transparent },
+                            ) {
+                                Box(Modifier.fillMaxSize().background(mixColours[(i + 5) % mixColours.size]))
+                                Text("● LIVE", Modifier.align(Alignment.TopEnd).padding(8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(r.name, Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                }
+                "because" -> {
+                state.because?.let { (seed, albums) ->
+                    item(key = "because") {
+                        RowTitle("Because you played $seed")
+                        AlbumRow(api, state, "because", albums, mark, onAlbum)
+                    }
+                }
+                }
+                "recent" -> {
+                if (state.recent.isNotEmpty()) item(key = "recent") {
+                    RowTitle("Recently played")
+                    LazyRow(
+                        state = state.rowStates.getOrPut("recent") { LazyListState() },
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 12.dp),
+                    ) {
+                        items(state.recent, key = { "r" + it.id }) { a ->
+                            ArtTile(api, a.coverArt, a.name, 120.dp, mark("r" + a.id), onFocus = { state.lastFocused = "r" + a.id }, onLongClick = { AlbumHold.open(a) }) { onAlbum(a.id) }
+                        }
+                    }
+                }
+                }
+                "tops" -> {
+                if (state.topSongs.isNotEmpty() || state.topAlbums.isNotEmpty()) item(key = "tops") {
+                    Row(Modifier.padding(horizontal = 40.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Top tracks", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                            if (state.topSongs.isEmpty()) Text("Play some music and your top tracks appear here", color = Muted, fontSize = 14.sp)
+                            state.topSongs.forEachIndexed { i, s ->
+                                TopRow(i + 1, api.coverUrl(s.coverArt, 120), s.title, s.artist, mark("t" + s.id), onFocus = { state.lastFocused = "t" + s.id }) {
+                                    PlayerConn.play(api, state.topSongs, i); onNowPlaying()
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Top albums", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 6.dp))
+                            state.topAlbums.forEachIndexed { i, a ->
+                                TopRow(i + 1, api.coverUrl(a.coverArt, 120), a.name, "${a.artist} · ${a.playCount} plays", mark("ta" + a.id), onFocus = { state.lastFocused = "ta" + a.id }, onLongClick = { AlbumHold.open(a) }) {
+                                    onAlbum(a.id)
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+                "books" -> if (Abs.connected(prefs)) item(key = "books") { BooksHomeRow(prefs, mark) { state.lastFocused = it } }
+                else -> state.rows[row.id]?.let { (title, albums) ->
+                    item(key = row.id) {
+                        RowTitle(title)
+                        AlbumRow(api, state, row.id, albums, mark, onAlbum)
                     }
                 }
             }

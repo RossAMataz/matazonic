@@ -110,6 +110,9 @@ nav button{background:transparent;color:var(--mut);font-size:11px;font-weight:60
       <div class="codebox"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"></div>
       <p class="note" id="pairerr"></p></div>
   </div>
+  <div id="bgbox" class="hide"><h1>Background</h1>
+    <p class="note">Send a picture from this phone to use as the TV's background. You can go back to the theme's own background in the TV's Settings › Visuals.</p>
+    <label class="big" style="display:block;text-align:center">Choose a picture<input type="file" accept="image/*" id="bgfile" style="display:none"></label></div>
   <button class="big ghost hide" id="unpair" onclick="localStorage.removeItem('mzt');token='';refresh()">Forget this phone</button>
   <p class="note">Other TVs: open their remote page from the QR code on each TV.</p>
 </section>
@@ -146,7 +149,7 @@ function refresh(){api('state',{name:localStorage.getItem('mzname')||''}).then(f
   document.querySelectorAll('.needpair').forEach(function(e){e.classList.toggle('hide',!s.paired)});
   document.querySelectorAll('.needunpair').forEach(function(e){e.classList.toggle('hide',!!s.paired)});
   $('pairstate').textContent=s.paired?'Paired: full control':'Not paired: you can see what\'s playing'+(s.party?' and add songs to the party':'');
-  $('pairbox').classList.toggle('hide',!!s.paired);$('unpair').classList.toggle('hide',!s.paired);
+  $('pairbox').classList.toggle('hide',!!s.paired);$('bgbox').classList.toggle('hide',!s.paired);$('unpair').classList.toggle('hide',!s.paired);
   $('partyon').classList.toggle('hide',!s.party);$('partyoff').classList.toggle('hide',!!s.party);
   $('guests').innerHTML=(s.guests||[]).map(function(g){return '<div class="g"><b>'+esc(g[0].toUpperCase())+'</b>'+esc(g)+'</div>'}).join('');
   var up=(s.upNext||[]).map(function(q){return '<li onclick="cmd(\'jump\','+q.i+')"><img loading="lazy" src="'+esc(q.art)+'" alt=""><div class="grow"><div class="t">'+esc(q.title)+'</div><div class="s">'+esc(q.artist)+(q.by?' · added by <b style="color:var(--acc2)">'+esc(q.by)+'</b>':'')+'</div></div>'+
@@ -181,6 +184,8 @@ var st;$('q').oninput=function(e){clearTimeout(st);var v=e.target.value;st=setTi
 var pt;$('pq').oninput=function(e){clearTimeout(pt);var v=e.target.value;pt=setTimeout(function(){if(!v){$('pres').innerHTML='';return}
   api('search',{q:v}).then(function(j){$('pres').innerHTML=(j.songs||[]).map(function(s){return row(s,'<button class="act" aria-label="Add" onclick="padd(\''+s.id+'\',this)">＋</button>')}).join('')})},400)};
 function padd(id,b){api('queue/add',{ids:id,name:localStorage.getItem('mzname')||'Guest'}).then(function(j){if(j.ok){b.textContent='✓';refresh()}else toast(j.error||'Couldn\'t add')})}
+$('bgfile').onchange=function(){var f=this.files[0];if(!f)return;if(f.size>20000000){toast('Pictures up to 20 MB only');return}toast('Sending…');
+  fetch('/api/v1/background',{method:'POST',headers:{'X-Matazonic-Token':token},body:f}).then(function(r){return r.json()}).then(function(j){toast(j.ok?'Background set on the TV':(j.error||'Couldn\'t send it'))}).catch(function(){toast('Couldn\'t send it')});this.value=''};
 $('me').value=localStorage.getItem('mzname')||'';$('me').onchange=function(){localStorage.setItem('mzname',$('me').value.trim())};
 
 // Pairing

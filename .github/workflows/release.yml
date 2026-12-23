@@ -72,13 +72,14 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build signed release APKs
-        run: ./gradlew --no-daemon :app:assembleRelease :remote:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease :remote:assembleRelease :wear:assembleRelease
 
       - name: Name files and checksum them
         run: |
           mkdir dist
           cp app/build/outputs/apk/release/app-release.apk dist/Matazonic.apk
           cp remote/build/outputs/apk/release/remote-release.apk dist/MatazonicRemote.apk
+          cp wear/build/outputs/apk/release/wear-release.apk dist/MatazonicWatch.apk
           cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Record build provenance
@@ -97,6 +98,7 @@ jobs:
           files: |
             dist/Matazonic.apk
             dist/MatazonicRemote.apk
+            dist/MatazonicWatch.apk
             dist/SHA256SUMS.txt
           body: |
             Built and signed by GitHub Actions from commit ${{ github.sha }}.

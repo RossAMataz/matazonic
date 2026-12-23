@@ -150,6 +150,25 @@ class Prefs(context: Context, val profileId: String = Profiles.active(context)) 
     var partyMode: Boolean get() = sp.getBoolean("party", false); set(v) = sp.edit().putBoolean("party", v).apply()
     /** "Cover" or "Visualiser". */
     var screensaver: String get() = str("saver", "Cover"); set(v) = put("saver", v)
+    /** Home screen rows in order, each "id:1" (shown) or "id:0" (hidden). Empty = default layout. */
+    var homeRows: String get() = str("homeRows"); set(v) = put("homeRows", v)
+    /** Own background picture (a file in app storage), "" = the theme's own. */
+    var customBg: String get() = str("customBg"); set(v) = put("customBg", v)
+    /** Playback speed, 1.0 = normal. */
+    var speed: Float get() = sp.getFloat("speed", 1f); set(v) = sp.edit().putFloat("speed", v).apply()
+    /** Extra loudness in dB (0 = off), for quiet TVs. */
+    var boost: Int get() = sp.getInt("boost", 0); set(v) = sp.edit().putInt("boost", v).apply()
+    /** Bass boost strength 0–1000 (0 = off). */
+    var bass: Int get() = sp.getInt("bass", 0); set(v) = sp.edit().putInt("bass", v).apply()
+    /** Mix stereo down to mono (one-speaker setups). */
+    var mono: Boolean get() = sp.getBoolean("mono", false); set(v) = sp.edit().putBoolean("mono", v).apply()
+    /** ReplayGain adjustment in dB for tagged songs, and the level used for untagged ones. */
+    var rgPreamp: Int get() = sp.getInt("rgPreamp", 0); set(v) = sp.edit().putInt("rgPreamp", v).apply()
+    var rgFallback: Int get() = sp.getInt("rgFallback", 0); set(v) = sp.edit().putInt("rgFallback", v).apply()
+    /** Audiobookshelf server, login name and session token (never the password). */
+    var absServer: String get() = str("absServer"); set(v) = put("absServer", v)
+    var absUser: String get() = str("absUser"); set(v) = put("absUser", v)
+    var absToken: String get() = str("absToken"); set(v) = put("absToken", v)
     /** 4-digit PIN for this profile ("" = none). Asked when switching to it and for Settings. */
     var pin: String get() = str("pin"); set(v) = put("pin", v)
     /** Kids profile: only these libraries are used anywhere in the app (empty = no limit). */

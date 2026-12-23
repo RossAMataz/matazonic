@@ -109,16 +109,48 @@ object PhoneRemote {
         return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
     }
 
+    /** Reads the request line and headers byte by byte, so a request body can follow untouched. */
+    private fun readHead(input: java.io.InputStream): List<String>? {
+        val buf = java.io.ByteArrayOutputStream()
+        var last4 = 0
+        while (buf.size() < 16_384) {
+            val b = input.read()
+            if (b < 0) break
+            buf.write(b)
+            last4 = (last4 shl 8) or b
+            if (last4 == 0x0D0A0D0A) break
+        }
+        if (buf.size() == 0) return null
+        return buf.toString("ISO-8859-1").split("\r\n").filter { it.isNotEmpty() }
+    }
+
     private fun handle(s: Socket) {
-        val reader = s.getInputStream().bufferedReader()
-        val requestLine = reader.readLine() ?: return
+        val input = s.getInputStream()
+        val head = readHead(input) ?: return
+        val requestLine = head.first()
         var token: String? = null
-        while (true) {
-            val l = reader.readLine() ?: break
-            if (l.isEmpty()) break
+        var length = 0L
+        head.drop(1).forEach { l ->
             if (l.startsWith("X-Matazonic-Token:", ignoreCase = true)) token = l.substringAfter(":").trim()
+            if (l.startsWith("Content-Length:", ignoreCase = true)) length = l.substringAfter(":").trim().toLongOrNull() ?: 0
         }
         val path = requestLine.split(" ").getOrNull(1) ?: "/"
+        if (requestLine.startsWith("POST ") && path.startsWith("/api/v1/background")) { receiveBackground(s, input, token, length); return }
+        if (requestLine.startsWith("POST ") && path.startsWith("/api/v1/room/play")) {
+            val reply = if (RemoteApi.paired(token) == null) "{\"ok\":false,\"error\":\"not_paired\"}"
+            else if (length <= 0 || length > 4_000_000) "{\"ok\":false,\"error\":\"Too big\"}"
+            else {
+                val bytes = ByteArray(length.toInt()); var read = 0
+                while (read < bytes.size) { val n = input.read(bytes, read, bytes.size - read); if (n < 0) break; read += n }
+                Rooms.receive(String(bytes, 0, read, Charsets.UTF_8), main)
+            }
+            val out = reply.toByteArray()
+            s.getOutputStream().apply {
+                write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${out.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                write(out); flush()
+            }
+            return
+        }
         if (path.startsWith("/art/")) { sendArt(s, path.removePrefix("/art/").substringBefore("?")); return }
         if (path.startsWith("/icon.png")) { sendIcon(s); return }
         val (body, type) = when {
@@ -134,6 +166,30 @@ object PhoneRemote {
         out.write("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
         out.write(bytes)
         out.flush()
+    }
+
+    /** A paired phone sends a picture to use as this TV's background (raw image bytes, up to 20 MB). */
+    private fun receiveBackground(s: Socket, input: java.io.InputStream, token: String?, length: Long) {
+        val ctx = appCtx
+        val prefs = PlayerConn.currentPrefs
+        val msg = when {
+            RemoteApi.paired(token) == null -> JSONObject().put("ok", false).put("error", "not_paired")
+            ctx == null || prefs == null -> JSONObject().put("ok", false).put("error", "Sign in on the TV first")
+            length <= 0 || length > 20_000_000 -> JSONObject().put("ok", false).put("error", "Pictures up to 20 MB only")
+            else -> {
+                val bytes = ByteArray(length.toInt())
+                var read = 0
+                while (read < bytes.size) { val n = input.read(bytes, read, bytes.size - read); if (n < 0) break; read += n }
+                val err = if (read < bytes.size) "The picture didn't arrive in full" else CustomBg.set(ctx, prefs) { bytes.inputStream() }
+                if (err == null) main.post { PlayerConn.toast = "New background from your phone" }
+                JSONObject().put("ok", err == null).apply { err?.let { put("error", it) } }
+            }
+        }
+        val out = msg.toString().toByteArray()
+        s.getOutputStream().apply {
+            write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${out.size}\r\nConnection: close\r\n\r\n".toByteArray())
+            write(out); flush()
+        }
     }
 
     private var pageCache: String? = null

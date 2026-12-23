@@ -46,3 +46,4 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             remote/build/outputs/apk/debug/*.apk
+            wear/build/outputs/apk/debug/*.apk

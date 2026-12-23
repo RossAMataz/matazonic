@@ -1,0 +1,8 @@
+• Settings in sections: Themes & home screen, Profiles & servers, Audio, Visuals, Connections, Other
+• Choose which home rows show and in what order
+• Genre artwork for Your mixes
+• Audiobookshelf audiobooks and podcasts
+• Multi-room: move music to another TV, or play on two at once
+• Your own background picture (folder, USB stick or from your phone)
+• Playback speed, volume boost, bass boost, mono, ReplayGain fine-tuning
+• Google TV home-screen row; screen-reader labels

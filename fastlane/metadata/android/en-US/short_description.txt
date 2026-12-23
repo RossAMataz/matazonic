@@ -1,0 +1,1 @@
+Navidrome music player for Android TV and Fire TV, built for the remote

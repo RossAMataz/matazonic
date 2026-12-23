@@ -21,5 +21,13 @@ These listen on or search your local network. None of them are reachable from th
 | **Copy to another TV** (off until you press Share) | Sends your profiles, including logins, to another Matazonic TV | Only someone who types the 6-digit code shown on your TV. Sharing stops after one copy, 10 minutes, or 5 wrong codes. |
 | **DLNA casting** | Searches for speakers (SSDP) and sends the chosen speaker a stream link | Your chosen speaker. The link includes a Navidrome login token, as every Subsonic stream link does, so only cast to devices you trust. |
 | **Find Navidrome on my Wi-Fi** | Checks addresses on your Wi-Fi for a Navidrome server | Runs only when you press the button |
+| **Multi-room** (Settings › Connections) | Sends the queue to another Matazonic TV and keeps the two in step | Only TVs you linked by typing a code shown on the other TV. A linked TV is paired just like a phone and can be removed with Forget paired phones. |
+| **Background from your phone** | A paired phone sends a picture (up to 20 MB) to use as the TV's background | Paired phones only |
+
+The Matazonic row on the Google TV / Android TV home screen stores album titles and cover links in the TV's own channel database; the cover links include a Navidrome login token, as all Subsonic cover links do. Other apps can't read Matazonic's channel rows.
+
+For Audiobookshelf, Matazonic stores only the sign-in token the server gives it, never your Audiobookshelf password. Sign out in Settings › Profiles & servers to remove it.
+
+The watch app talks to the TV directly over the watch's Wi-Fi, using its own pairing like a phone.
 
 The phone remote page never receives your Navidrome login details: cover art is fetched by the TV and passed on. The phone remote and setup sharing use plain HTTP on your home network.

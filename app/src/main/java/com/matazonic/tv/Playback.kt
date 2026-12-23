@@ -43,6 +43,9 @@ class PlaybackService : MediaSessionService() {
     private val handler = Handler(Looper.getMainLooper())
     private var baseVolume = 1f
     private var eq: android.media.audiofx.Equalizer? = null
+    private var loud: android.media.audiofx.LoudnessEnhancer? = null
+    private var bassFx: android.media.audiofx.BassBoost? = null
+    private val mono = MonoProcessor()
 
     // Fades: brings the volume down at the end of a track and up at the start of the next.
     private val fader = object : Runnable {
@@ -76,7 +79,14 @@ class PlaybackService : MediaSessionService() {
         val dataSource = androidx.media3.datasource.DefaultDataSource.Factory(
             this, androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(Subsonic.http)
         )
-        val player = ExoPlayer.Builder(this)
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf(mono))
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .build()
+        }
+        val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSource))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -88,7 +98,9 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyGain(player)
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 eq?.release(); eq = null
-                applyEq(player)
+                runCatching { loud?.release() }; loud = null
+                runCatching { bassFx?.release() }; bassFx = null
+                applyEq(player); applyEffects(player)
             }
         })
         exo = player
@@ -110,8 +122,30 @@ class PlaybackService : MediaSessionService() {
 
     private fun applySettings(p: ExoPlayer) {
         p.skipSilenceEnabled = prefs.skipSilence
+        p.setPlaybackSpeed(prefs.speed.coerceIn(0.5f, 2f))
+        mono.enabled = prefs.mono
         applyGain(p)
         applyEq(p)
+        applyEffects(p)
+    }
+
+    /** Volume boost and bass boost, using the device's own audio effects. */
+    private fun applyEffects(p: ExoPlayer) {
+        val sid = p.audioSessionId
+        if (sid == C.AUDIO_SESSION_ID_UNSET) return
+        runCatching {
+            if (prefs.boost > 0) {
+                val l = loud ?: android.media.audiofx.LoudnessEnhancer(sid).also { loud = it }
+                l.setTargetGain(prefs.boost * 100); l.enabled = true
+            } else loud?.enabled = false
+        }.onFailure { if (prefs.boost > 0) PlayerConn.toast = "Volume boost isn't supported on this device" }
+        runCatching {
+            if (prefs.bass > 0) {
+                val b = bassFx ?: android.media.audiofx.BassBoost(0, sid).also { bassFx = it }
+                if (b.strengthSupported) b.setStrength(prefs.bass.coerceIn(0, 1000).toShort())
+                b.enabled = true
+            } else bassFx?.enabled = false
+        }.onFailure { if (prefs.bass > 0) PlayerConn.toast = "Bass boost isn't supported on this device" }
     }
 
     /** Equaliser: shapes bass / mids / treble with the device's own audio effect. */
@@ -141,7 +175,12 @@ class PlaybackService : MediaSessionService() {
             "album" -> (d("ag") ?: d("tg")) to (d("ap") ?: d("tp"))
             else -> null to null
         }
-        var vol = if (gain == null) 1f else 10.0.pow(gain / 20.0).toFloat()
+        val db = when {
+            prefs.replayGain == "off" -> 0.0
+            gain == null -> prefs.rgFallback.toDouble()
+            else -> gain + prefs.rgPreamp
+        }
+        var vol = 10.0.pow(db / 20.0).toFloat()
         if (peak != null && peak > 0) vol = min(vol, (1.0 / peak).toFloat())
         baseVolume = vol.coerceIn(0.05f, 1f)
         if (prefs.crossfade <= 0) p.volume = baseVolume
@@ -157,6 +196,8 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         handler.removeCallbacks(fader)
         runCatching { eq?.release() }
+        runCatching { loud?.release() }
+        runCatching { bassFx?.release() }
         prefs.unlisten(prefListener)
         session?.run { player.release(); release() }
         session = null
@@ -197,6 +238,8 @@ object PlayerConn {
     var api: Subsonic? = null
         private set
     private var prefs: Prefs? = null
+    /** The profile in use, for features outside the player (e.g. a background sent from a phone). */
+    val currentPrefs: Prefs? get() = prefs
     private val songs = HashMap<String, Song>()
     private var pending: (() -> Unit)? = null
     private var appContext: Context? = null
@@ -405,6 +448,7 @@ object PlayerConn {
     }
 
     fun play(api: Subsonic, list: List<Song>, start: Int = 0, shuffle: Boolean = false) {
+        prefs?.let { p -> scope.launch { Abs.close(p) } }
         if (list.isEmpty()) return
         error = null
         this.api = api
@@ -537,6 +581,20 @@ object PlayerConn {
         then()
     }
 
+    /** Plays ready-made items (audiobook files), starting part-way in. */
+    fun playItems(items: List<MediaItem>, index: Int, positionMs: Long) {
+        if (casting) { toast = "Stop casting to play audiobooks"; return }
+        val c = controller
+        if (c == null) { pending = { playItems(items, index, positionMs) }; appContext?.let { connect(it) }; return }
+        offsetMs = 0L
+        error = null
+        c.setMediaItems(items, index.coerceIn(0, items.lastIndex), positionMs)
+        c.prepare(); c.play()
+    }
+
+    /** Opens the Now playing screen (set by the app's navigation). */
+    var openPlayer: (() -> Unit)? = null
+
     fun songRadio(api: Subsonic, s: Song, then: () -> Unit = {}) {
         toast = "Starting radio…"
         scope.launch {
@@ -553,5 +611,32 @@ object PlayerConn {
                 .onSuccess { if (it.isNotEmpty()) { play(api, it); toast = "${artist.name} radio"; then() } else toast = "No songs found" }
                 .onFailure { toast = "Couldn't start radio: ${it.message}" }
         }
+    }
+}
+
+/** Mixes stereo down to mono when switched on (for a single speaker). 16-bit stereo only; anything else passes through. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class MonoProcessor : androidx.media3.common.audio.BaseAudioProcessor() {
+    @Volatile var enabled = false
+
+    override fun onConfigure(input: androidx.media3.common.audio.AudioProcessor.AudioFormat): androidx.media3.common.audio.AudioProcessor.AudioFormat {
+        if (input.encoding != C.ENCODING_PCM_16BIT || input.channelCount != 2) return androidx.media3.common.audio.AudioProcessor.AudioFormat.NOT_SET
+        return input
+    }
+
+    override fun queueInput(inputBuffer: java.nio.ByteBuffer) {
+        val size = inputBuffer.remaining()
+        if (size == 0) return
+        val out = replaceOutputBuffer(size)
+        if (!enabled) { out.put(inputBuffer) } else {
+            inputBuffer.order(java.nio.ByteOrder.nativeOrder())
+            while (inputBuffer.remaining() >= 4) {
+                val l = inputBuffer.short.toInt(); val r = inputBuffer.short.toInt()
+                val m = ((l + r) / 2).toShort()
+                out.putShort(m); out.putShort(m)
+            }
+            if (inputBuffer.hasRemaining()) out.put(inputBuffer)
+        }
+        out.flip()
     }
 }
