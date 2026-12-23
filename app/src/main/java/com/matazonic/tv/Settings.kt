@@ -464,19 +464,19 @@ private fun SettingsMenu(groups: List<SettingsGroup>, last: String?, onOpen: (St
             Spacer(Modifier.weight(1f))
             Wordmark(24)
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(20.dp))
         groups.chunked(3).forEach { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.padding(bottom = 22.dp)) {
                 line.forEach { g ->
                     Focusable(
-                        { onOpen(g.id) }, Modifier.weight(1f).height(170.dp), RoundedCornerShape(18.dp), focus[g.id], focusScale = 1.04f,
+                        { onOpen(g.id) }, Modifier.weight(1f).height(190.dp), RoundedCornerShape(18.dp), focus[g.id], focusScale = 1.04f,
                         background = { if (it) PanelHi else Panel.copy(alpha = 0.7f) },
                     ) { f ->
                         Column(Modifier.padding(22.dp)) {
                             androidx.compose.material3.Icon(g.icon, null, Modifier.size(34.dp), tint = if (f) Pink else Cyan)
                             Spacer(Modifier.height(12.dp))
                             Text(g.title, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                            Text(g.blurb, color = Muted, fontSize = 14.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                            Text(g.blurb, color = Muted, fontSize = 14.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 }
