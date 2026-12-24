@@ -11,6 +11,8 @@ class MatazonicApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Rooms.init(this)
+        // Paired phones are listed in Settings even while the phone remote is switched off.
+        RemoteApi.init(this)
     }
 
     override fun newImageLoader(): ImageLoader {
