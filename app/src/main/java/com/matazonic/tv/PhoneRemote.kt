@@ -35,7 +35,7 @@ object PhoneRemote {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 400
     }
     private val artHttp by lazy {
-        okhttp3.OkHttpClient.Builder().connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+        okhttp3.OkHttpClient.Builder().addInterceptor(BookAuth).connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build()
     }
 

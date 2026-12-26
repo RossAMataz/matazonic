@@ -10,6 +10,7 @@ import coil.memory.MemoryCache
 class MatazonicApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        BookAuth.init(this)
         Rooms.init(this)
         // Paired phones are listed in Settings even while the phone remote is switched off.
         RemoteApi.init(this)
@@ -30,6 +31,7 @@ class MatazonicApp : Application(), ImageLoaderFactory {
             // Fetch many covers at once (the standard limit is 5 per server, which queues a full screen of art).
             .okHttpClient {
                 okhttp3.OkHttpClient.Builder()
+                    .addInterceptor(BookAuth)
                     .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 })
                     .connectionPool(okhttp3.ConnectionPool(16, 5, java.util.concurrent.TimeUnit.MINUTES))
                     .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)

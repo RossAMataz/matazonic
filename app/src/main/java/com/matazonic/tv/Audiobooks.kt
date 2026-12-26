@@ -70,7 +70,7 @@ object Abs {
     private fun base(prefs: Prefs) = normalizeServer(prefs.absServer)
 
     private fun call(prefs: Prefs, path: String, body: JSONObject? = null): JSONObject {
-        val req = Request.Builder().url(base(prefs) + path).header("Authorization", "Bearer ${prefs.absToken}")
+        val req = Request.Builder().url(base(prefs) + path)
             .apply { if (body != null) post(body.toString().toRequestBody(json)) }.build()
         Subsonic.http.newCall(req).execute().use { r ->
             if (r.code == 401) throw SubsonicException("Audiobookshelf signed you out. Sign in again in Settings › Profiles & servers.")
@@ -83,21 +83,22 @@ object Abs {
     /** Signs in and keeps only the session token, never the password. */
     suspend fun login(prefs: Prefs, server: String, user: String, password: String) = withContext(Dispatchers.IO) {
         val url = normalizeServer(server)
-        val req = Request.Builder().url("$url/login")
+        val req = Request.Builder().url("$url/login").header("x-return-tokens", "true")
             .post(JSONObject().put("username", user).put("password", password).toString().toRequestBody(json)).build()
-        val token = Subsonic.http.newCall(req).execute().use { r ->
+        val (token, refresh) = Subsonic.http.newCall(req).execute().use { r ->
             if (r.code == 401) throw SubsonicException("Wrong user name or password")
             if (!r.isSuccessful) throw SubsonicException("Audiobookshelf said ${r.code}")
-            JSONObject(r.body?.string().orEmpty()).getJSONObject("user").getString("token")
+            val u = runCatching { JSONObject(r.body?.string().orEmpty()) }.getOrNull()?.optJSONObject("user") ?: throw SubsonicException("That doesn't look like an Audiobookshelf server")
+            BookAuth.passes(u) ?: throw SubsonicException("The server didn't send a sign-in pass")
         }
-        prefs.absServer = url; prefs.absUser = user; prefs.absToken = token
+        prefs.absServer = url; prefs.absUser = user; prefs.saveBookPass(token, refresh)
     }
 
-    fun signOut(prefs: Prefs) { prefs.absToken = ""; version++ }
+    fun signOut(prefs: Prefs) { BookAuth.signOut(prefs); version++ }
 
     var version by mutableStateOf(0)
 
-    fun cover(prefs: Prefs, id: String): String = "${base(prefs)}/api/items/$id/cover?width=400&token=${prefs.absToken}"
+    fun cover(prefs: Prefs, id: String): String = "${base(prefs)}/api/items/$id/cover?width=400"
 
     suspend fun libraries(prefs: Prefs): List<AbsLibrary> = withContext(Dispatchers.IO) {
         val a = call(prefs, "/api/libraries").optJSONArray("libraries") ?: JSONArray()
@@ -145,7 +146,7 @@ object Abs {
     private val scope = MainScope()
 
     /** Starts a play session on the server (which remembers where you got to) and plays it here. */
-    fun play(prefs: Prefs, item: AbsItem, episodeId: String? = null, then: () -> Unit = {}) {
+    fun play(prefs: Prefs, item: AbsItem, episodeId: String? = null, at: Double? = null, then: () -> Unit = {}) {
         PlayerConn.toast = "Opening ${item.title}…"
         scope.launch {
             runCatching {
@@ -167,7 +168,7 @@ object Abs {
                 starts = list.map { it.optDouble("startOffset", 0.0) }
                 val art = Uri.parse(cover(prefs, item.id))
                 val media = list.mapIndexed { i, t ->
-                    val u = Uri.parse(base(prefs) + t.getString("contentUrl")).buildUpon().appendQueryParameter("token", prefs.absToken).build()
+                    val u = Uri.parse(base(prefs) + t.getString("contentUrl"))
                     MediaItem.Builder().setMediaId("abs:${item.id}:$i").setUri(u)
                         .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(u).build())
                         .setMediaMetadata(
@@ -176,9 +177,9 @@ object Abs {
                         ).build()
                 }
                 // Resume where you left off, possibly part-way into a later file.
-                val at = s.optDouble("currentTime", 0.0)
-                val idx = starts.indexOfLast { it <= at }.coerceAtLeast(0)
-                val offsetMs = ((at - starts[idx]) * 1000).toLong().coerceAtLeast(0)
+                val from = at ?: s.optDouble("currentTime", 0.0)
+                val idx = starts.indexOfLast { it <= from }.coerceAtLeast(0)
+                val offsetMs = ((from - starts[idx]) * 1000).toLong().coerceAtLeast(0)
                 PlayerConn.playItems(media, idx, offsetMs)
                 startSync(prefs)
                 then()
@@ -342,7 +343,7 @@ fun AudiobooksPane(prefs: Prefs, first: FocusRequester, onNowPlaying: () -> Unit
             }
         }
     }
-    podcast?.let { p -> EpisodePicker(prefs, p, { podcast = null }) { ep -> podcast = null; Abs.play(prefs, p, ep.id, onNowPlaying) } }
+    podcast?.let { p -> EpisodePicker(prefs, p, { podcast = null }) { ep -> podcast = null; Abs.play(prefs, p, ep.id, then = onNowPlaying) } }
 }
 
 @Composable

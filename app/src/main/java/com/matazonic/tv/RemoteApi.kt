@@ -205,6 +205,22 @@ object RemoteApi {
                 main.post { PlayerConn.play(api, list, start, shuffle = p["shuffle"] == "1") }
                 ok()
             }
+            // An audiobook or podcast episode sent from the phone app, starting t seconds in.
+            "book/play" -> {
+                val prefs = PlayerConn.currentPrefs
+                val id = p["id"].orEmpty()
+                fun no(why: String) = JSONObject().put("ok", false).put("error", why).toString()
+                when {
+                    prefs == null || !Abs.connected(prefs) -> no("Sign in to audiobooks on that TV first, in Settings › Profiles & servers")
+                    PlayerConn.casting -> no("That TV is casting to a speaker. Stop that first")
+                    id.isBlank() -> no("Nothing to play")
+                    else -> {
+                        val ep = p["ep"]?.takeIf { it.isNotBlank() }
+                        main.post { Abs.play(prefs, AbsItem(id, p["title"].orEmpty().ifBlank { "your book" }, "", ep != null), ep, at = p["t"]?.toDoubleOrNull()) }
+                        ok()
+                    }
+                }
+            }
             "queue/add" -> addSongs(p, who, artLink)
             "queue/remove" -> { p["i"]?.toIntOrNull()?.let { i -> main.post { PlayerConn.removeAt(i) } }; ok() }
             "queue/next" -> { p["i"]?.toIntOrNull()?.let { i -> main.post { PlayerConn.moveToNext(i) } }; ok() }
@@ -252,7 +268,9 @@ object RemoteApi {
         return JSONObject()
             .put("tv", tvName()).put("paired", paired).put("party", PhoneRemote.party)
             .put("id", pc.current?.id ?: "").put("title", pc.title).put("artist", pc.artist).put("album", pc.album)
-            .put("art", artLink(pc.artUri)).put("playing", pc.playingNow).put("pos", pc.shownPosition).put("dur", pc.shownDuration)
+            .put("art", artLink(pc.artUri)).put("playing", pc.playingNow)
+            // Straight from the player, because the shown position only ticks while Now Playing is open.
+            .put("pos", if (pc.casting) pc.shownPosition else pc.offsetMs + (pc.controller?.currentPosition ?: 0L)).put("media", pc.controller?.currentMediaItem?.mediaId ?: "").put("dur", pc.shownDuration)
             .put("shuffle", pc.shuffle).put("repeat", pc.repeat).put("loved", pc.current?.starred == true)
             .put("volume", vol?.first ?: 0).put("volumeMax", vol?.second ?: 15)
             .put("muted", audio?.let { if (android.os.Build.VERSION.SDK_INT >= 23) it.isStreamMute(AudioManager.STREAM_MUSIC) else false } ?: false)

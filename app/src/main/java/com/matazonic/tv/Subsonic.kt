@@ -169,6 +169,11 @@ class Prefs(context: Context, val profileId: String = Profiles.active(context)) 
     var absServer: String get() = str("absServer"); set(v) = put("absServer", v)
     var absUser: String get() = str("absUser"); set(v) = put("absUser", v)
     var absToken: String get() = str("absToken"); set(v) = put("absToken", v)
+    /** Renews the token above, which newer servers only make valid for an hour. */
+    val absRefresh: String get() = str("absRefresh")
+    /** Saved together and straight away: losing a renewed key would mean signing in again. */
+    @android.annotation.SuppressLint("ApplySharedPref")
+    fun saveBookPass(token: String, refresh: String) { sp.edit().putString("absToken", token).putString("absRefresh", refresh).commit() }
     /** 4-digit PIN for this profile ("" = none). Asked when switching to it and for Settings. */
     var pin: String get() = str("pin"); set(v) = put("pin", v)
     /** Kids profile: only these libraries are used anywhere in the app (empty = no limit). */
@@ -178,8 +183,10 @@ class Prefs(context: Context, val profileId: String = Profiles.active(context)) 
     val isKids: Boolean get() = allowedLibraries.isNotEmpty()
     /** Everything this profile stores, for copying to another TV. */
     fun export(): JSONObject = JSONObject().apply {
+        // A renewing audiobook sign-in only works on one TV: two sharing it would keep signing each other out.
+        val own = if (absRefresh.isNotBlank()) setOf("absToken", "absRefresh") else emptySet()
         sp.all.forEach { (k, v) ->
-            when (v) {
+            if (k !in own) when (v) {
                 is Set<*> -> put(k, JSONObject().put("set", JSONArray(v.map { it.toString() })))
                 is Boolean, is Int, is Long, is Float, is String -> put(k, JSONObject().put(v.javaClass.simpleName, v))
             }
@@ -247,6 +254,7 @@ class Subsonic(
         val http: OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(BookAuth)
             .build()
     }
 

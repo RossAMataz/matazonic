@@ -21,8 +21,8 @@ android {
         applicationId = "com.matazonic.tv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.12.1"
+        versionCode = 24
+        versionName = "0.12.3"
     }
     signingConfigs {
         create("release") {
@@ -73,4 +73,5 @@ dependencies {
     // Installs the pre-compiled startup profiles that Compose ships, even when sideloaded.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
