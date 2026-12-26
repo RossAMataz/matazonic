@@ -85,6 +85,12 @@ Control the TV from your phone, on the same Wi-Fi:
 
 A phone or watch pairs once by typing a 4-digit code shown on the TV. Unpaired phones can only see what's playing and, while party mode is on, add songs.
 
+## Matazonic Mobile (phone player)
+
+Want your music on your phone too? [**Matazonic Mobile**](https://github.com/RossAMataz/matazonic-mobile) is a separate, full music and audiobook player for Android phones. It plays from your Navidrome and Audiobookshelf servers, downloads for offline listening, shares this app's themes, and can send what's playing to a TV running Matazonic.
+
+[Download Matazonic Mobile](https://github.com/RossAMataz/matazonic-mobile/releases/latest)
+
 ## Install
 
 1. Download `Matazonic.apk` from the [latest release](https://github.com/RossAMataz/matazonic/releases/latest). On Fire TV you can use the **Downloader** app with the release link.
