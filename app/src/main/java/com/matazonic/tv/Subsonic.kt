@@ -209,6 +209,8 @@ class Prefs(context: Context, val profileId: String = Profiles.active(context)) 
     }
     /** The last queue, so the app can carry on where it left off. */
     var savedQueue: String get() = str("queue"); set(v) = put("queue", v)
+    /** Share the queue with your phone through the server. */
+    var handoff: Boolean get() = sp.getBoolean("handoff", true); set(v) = sp.edit().putBoolean("handoff", v).apply()
 
     fun listen(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) = sp.registerOnSharedPreferenceChangeListener(l)
     fun unlisten(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) = sp.unregisterOnSharedPreferenceChangeListener(l)
@@ -298,6 +300,20 @@ class Subsonic(
     }
 
     suspend fun ping() { call("ping") }
+
+    /** Leaves your queue on the server for your other devices. Sent as a form, because a long one doesn't fit in an address. */
+    suspend fun saveQueue(ids: List<String>, current: String, position: Long) = withContext(Dispatchers.IO) {
+        val form = okhttp3.FormBody.Builder().apply { ids.forEach { add("id", it) } }.add("current", current).add("position", "$position").build()
+        http.newCall(Request.Builder().url(url("savePlayQueue")).post(form).build()).execute().use { if (!it.isSuccessful) throw SubsonicException("Server replied ${it.code}") }
+    }
+
+    suspend fun sharedQueue(): SharedQueue? {
+        val o = call("getPlayQueue").optJSONObject("playQueue") ?: return null
+        val a = o.optJSONArray("entry") ?: return null
+        val list = (0 until a.length()).map { parseSong(a.getJSONObject(it)) }
+        if (list.isEmpty()) return null
+        return SharedQueue(list, list.indexOfFirst { it.id == o.optString("current") }.coerceAtLeast(0), o.optLong("position"), o.optString("changedBy"), o.optString("changed"))
+    }
 
     suspend fun libraries(all: Boolean = false): List<Library> =
         (call("getMusicFolders").optJSONObject("musicFolders")?.optJSONArray("musicFolder") ?: JSONArray())

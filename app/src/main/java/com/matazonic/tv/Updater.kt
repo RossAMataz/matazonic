@@ -17,6 +17,14 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 
+/** The TV app's download in a release. The phone remote and watch apps sit beside it, so it's found by name, whatever the order. */
+internal fun tvApk(release: JSONObject): String? {
+    val assets = release.optJSONArray("assets") ?: return null
+    return (0 until assets.length()).map { assets.getJSONObject(it) }
+        .firstOrNull { it.optString("name").equals("Matazonic.apk", ignoreCase = true) }
+        ?.optString("browser_download_url")?.takeIf { it.isNotBlank() }
+}
+
 /** Checks the GitHub releases page for a newer Matazonic and installs it. */
 object Updater {
     private const val REPO = "RossAMataz/matazonic"
@@ -60,13 +68,7 @@ object Updater {
                     JSONObject(res.body?.string() ?: "{}")
                 }
             }
-            val assets = r.optJSONArray("assets")
-            var apk: String? = null
-            if (assets != null) for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk", ignoreCase = true)) { apk = a.optString("browser_download_url"); break }
-            }
-            latest = apk?.let { Release(r.optString("tag_name").trimStart('v', 'V'), r.optString("body"), it) }
+            latest = tvApk(r)?.let { Release(r.optString("tag_name").trimStart('v', 'V'), r.optString("body"), it) }
             if (!quiet) message = if (available) null else "You're up to date"
         } catch (e: Exception) {
             if (!quiet) message = "Couldn't check for updates: ${e.message}"

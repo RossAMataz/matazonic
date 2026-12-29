@@ -47,3 +47,16 @@ class FormatTimeTest {
     @Test fun hours() = assertEquals("1:02:03", formatTime(3_723_000))
     @Test fun negativeIsZero() = assertEquals("0:00", formatTime(-5))
 }
+
+class HandoffTest {
+    private val now = 1798575655000L // 2026-12-29T20:20:55Z
+    private fun q(by: String, changed: String = "2026-12-29T20:00:00.055001663Z", pos: Long = 60_000) =
+        SharedQueue(listOf(song("a"), song("b")), 1, pos, by, changed)
+    private fun song(id: String) = Song(id, id, "", "", null, 200, 1)
+    @Test fun offersWhatThePhoneLeft() = assertTrue(Handoff.worthIt(q("MatazonicMobile"), "a", 0, now))
+    @Test fun notItsOwn() = assertFalse(Handoff.worthIt(q("Matazonic"), "a", 0, now))
+    @Test fun notTheSamePlace() = assertFalse(Handoff.worthIt(q("MatazonicMobile"), "b", 55_000, now))
+    @Test fun sameSongFurtherOn() = assertTrue(Handoff.worthIt(q("MatazonicMobile"), "b", 5_000, now))
+    @Test fun notFromAgesAgo() = assertFalse(Handoff.worthIt(q("MatazonicMobile", "2026-11-29T20:00:00Z"), "a", 0, now))
+    @Test fun notWithoutADate() = assertFalse(Handoff.worthIt(q("MatazonicMobile", ""), "a", 0, now))
+}

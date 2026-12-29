@@ -64,6 +64,7 @@ Theme backgrounds: ![Themes](docs/screenshots/theme-backgrounds.jpg)
 **Household**
 - Profiles, with an optional 4-digit PIN
 - Kids profile limited to chosen libraries
+- Carry on from your phone: start something in Matazonic Mobile (0.16 or newer) and finish it on the TV, or the other way round
 - Phone remote page (scan a QR code); optional party mode so guests can add songs
 - Copy your whole setup to another TV with a 6-digit code
 - **Multi-room**: move what's playing to another TV, or play on two TVs at once in sync

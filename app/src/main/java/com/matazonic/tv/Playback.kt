@@ -318,6 +318,7 @@ object PlayerConn {
             controller = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = sync(player)
+                override fun onIsPlayingChanged(playing: Boolean) { Handoff.tell(if (playing) 2500 else 500) }
                 override fun onPlayerError(e: PlaybackException) {
                     error = "Can't play this track (${e.errorCodeName}): ${e.cause?.message ?: e.message}"
                 }
@@ -334,6 +335,7 @@ object PlayerConn {
                         c.pause(); sleepEndOfTrack = false
                     }
                     if (!casting) mediaItem?.mediaId?.let { report(it, false) }
+                    if (c.playWhenReady) Handoff.tell()
                 }
             })
             sync(c)
@@ -352,6 +354,7 @@ object PlayerConn {
         if (changedProfile) { restored = false; controller?.clearMediaItems() }
         restoreQueue()
         PhoneRemote.party = prefs.partyMode
+        Handoff.found = null; Handoff.look(force = true)
         appContext?.let { if (prefs.phoneRemote) PhoneRemote.start(it) else PhoneRemote.stop() }
     }
 
@@ -373,6 +376,7 @@ object PlayerConn {
                     report(id, true)
                 }
                 if (n % 10 == 0) saveQueue()
+                if (n % 45 == 0 && c.isPlaying) Handoff.tell(0)
             }
         }
     }
@@ -447,25 +451,28 @@ object PlayerConn {
             .build()
     }
 
-    fun play(api: Subsonic, list: List<Song>, start: Int = 0, shuffle: Boolean = false) {
+    /** "at" is how far into the first song to begin, in ms. */
+    fun play(api: Subsonic, list: List<Song>, start: Int = 0, shuffle: Boolean = false, at: Long = 0) {
         prefs?.let { p -> scope.launch { Abs.close(p) } }
         if (list.isEmpty()) return
         error = null
         this.api = api
         val c = controller
         if (c == null) {
-            pending = { play(api, list, start, shuffle) }
+            pending = { play(api, list, start, shuffle, at) }
             appContext?.let { connect(it) }
             return
         }
         streamQuality = prefs?.quality ?: 0
         list.forEach { songs[it.id] = it }
         val ordered = if (shuffle) list.shuffled() else list
-        val items = ordered.map { buildItem(api, it, 0) }
-        offsetMs = 0L
-        c.shuffleModeEnabled = false
         val first = if (shuffle) 0 else start
-        c.setMediaItems(items, first, 0L)
+        // A converted stream can't jump, so it's asked for from the right place.
+        val conv = at > 0 && isTranscoded(ordered[first])
+        val items = ordered.mapIndexed { i, s -> buildItem(api, s, if (conv && i == first) (at / 1000).toInt() else 0) }
+        offsetMs = if (conv) at / 1000 * 1000 else 0L
+        c.shuffleModeEnabled = false
+        c.setMediaItems(items, first, if (conv) 0L else at)
         c.prepare()
         if (casting) Cast.load(first) else c.play()
         restored = true
@@ -493,6 +500,18 @@ object PlayerConn {
     fun queueSongs(): List<Song> {
         val c = controller ?: return emptyList()
         return (0 until c.mediaItemCount).mapNotNull { songs[c.getMediaItemAt(it).mediaId] }
+    }
+
+    /** The songs in the order they're really playing, with which one is on and how far in. A very long queue is trimmed around it. */
+    fun queueNow(): Triple<List<Song>, Int, Long>? {
+        val c = controller ?: return null
+        if (c.mediaItemCount == 0) return null
+        val tl = c.currentTimeline; val sh = c.shuffleModeEnabled
+        val order = generateSequence(tl.getFirstWindowIndex(sh).takeIf { it != C.INDEX_UNSET }) { i -> tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, sh).takeIf { it != C.INDEX_UNSET } }.toList()
+        val from = (order.indexOf(c.currentMediaItemIndex) - 20).coerceAtLeast(0)
+        val list = order.drop(from).take(250).mapNotNull { songs[c.getMediaItemAt(it).mediaId] }
+        val i = list.indexOfFirst { it.id == c.currentMediaItem?.mediaId }
+        return if (i < 0) null else Triple(list, i, shownPosition)
     }
 
     fun removeAt(i: Int) { controller?.let { if (i != it.currentMediaItemIndex) it.removeMediaItem(i) } }

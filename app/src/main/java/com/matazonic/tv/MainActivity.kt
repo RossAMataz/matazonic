@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
         setContent { MatazonicTheme { App() } }
     }
 
+    override fun onStart() { super.onStart(); Handoff.look() }
+
     override fun onDestroy() {
         RemoteApi.keySink = null
         super.onDestroy()

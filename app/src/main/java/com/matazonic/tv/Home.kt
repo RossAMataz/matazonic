@@ -366,7 +366,7 @@ private fun HomeFeed(
                 "top" -> {
                 item(key = "top") {
                     Row(Modifier.padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ContinueCard(Modifier.width(400.dp), if (PlayerConn.hasMedia) firstContent else null, onNowPlaying)
+                        ContinueCard(api, Modifier.width(400.dp), if (PlayerConn.hasMedia || Handoff.found != null) firstContent else null, onNowPlaying)
                         // Quick tiles
                         val tiles = listOf("Favourite albums", "Most played", "Rediscover", "On this day")
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -374,7 +374,7 @@ private fun HomeFeed(
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     pair.forEach { t ->
                                         val albums = state.collections[t].orEmpty()
-                                        val first = !PlayerConn.hasMedia && t == tiles[0]
+                                        val first = !PlayerConn.hasMedia && Handoff.found == null && t == tiles[0]
                                         Focusable(
                                             { state.openCollection = t; state.lastFocused = "q$t" },
                                             Modifier.weight(1f).height(60.dp),
@@ -546,7 +546,23 @@ private fun HomeFeed(
 
 /** Big "carry on" card for whatever is in the queue. */
 @Composable
-private fun ContinueCard(modifier: Modifier, focus: FocusRequester?, onNowPlaying: () -> Unit) {
+private fun ContinueCard(api: Subsonic, modifier: Modifier, focus: FocusRequester?, onNowPlaying: () -> Unit) {
+    // Something newer from the phone comes first. What was on here is still under Now playing.
+    Handoff.found?.let { q ->
+        val s = q.songs[q.index]
+        Focusable({ Handoff.take(api); onNowPlaying() }, modifier.height(130.dp), RoundedCornerShape(16.dp), focus, focusScale = 1.03f, background = { if (it) PanelHi else Panel.copy(alpha = 0.8f) }) { f ->
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(api.coverUrl(s.coverArt, 300), null, Modifier.size(106.dp).clip(RoundedCornerShape(12.dp)).background(PanelHi), contentScale = ContentScale.Crop)
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text("CARRY ON FROM ${Handoff.place(q)}", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                    Text(s.title, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(s.artist, color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Press OK to play from ${q.position / 60000}:${"%02d".format(q.position / 1000 % 60)}", color = if (f) Ink else Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+        }
+        return
+    }
     if (!PlayerConn.hasMedia) {
         Column(modifier.height(130.dp).background(Panel.copy(alpha = 0.6f), RoundedCornerShape(16.dp)).padding(18.dp), verticalArrangement = Arrangement.Center) {
             Text("CONTINUE LISTENING", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)

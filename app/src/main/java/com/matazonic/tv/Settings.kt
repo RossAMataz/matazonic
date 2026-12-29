@@ -339,6 +339,13 @@ fun SettingsScreen(
             }            }
             "connections" -> {
             item {
+                var share by remember { mutableStateOf(prefs.handoff) }
+                SettingsSection("Carry on from your phone", "Start something on your phone and finish it here, or the other way round. Needs Matazonic 0.16 or newer on the phone, signed in as the same person.") {
+                    Pill("On", selected = share) { share = true; prefs.handoff = true }
+                    Pill("Off", selected = !share) { share = false; prefs.handoff = false; Handoff.found = null }
+                }
+            }
+            item {
                 SettingsSection("Phone remote", "Control Matazonic from your phone on the same Wi-Fi. iPhone or any phone: scan Web remote. Android: scan Android app for Matazonic Remote. Phones pair once with a code shown on the TV.") {
                     Pill("On", selected = remote) { remote = true; prefs.phoneRemote = true; PhoneRemote.start(ctx) }
                     Pill("Off", selected = !remote) { remote = false; prefs.phoneRemote = false; PhoneRemote.stop() }
